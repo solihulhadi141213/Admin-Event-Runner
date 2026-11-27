@@ -1,5 +1,146 @@
-# Object file
-*.o
+# ==========================================
+# 1. KEAMANAN & DATA SENSITIF (WAJIB)
+# ==========================================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+secrets.*
+credentials.*
+config.local.*
 
-# Ada Library Information
-*.ali
+# Abaikan seluruh file di dalam folder Member
+assets/img/Member/*
+
+# Tetap sertakan folder Member
+!assets/img/Member/.gitkeep
+
+# Abaikan seluruh file di dalam folder Assesment
+assets/img/Assesment/*
+
+# Tetap sertakan folder Assesment
+!assets/img/Assesment/.gitkeep
+
+# Abaikan seluruh file di dalam folder Galeri
+assets/img/Galeri/*
+
+# Tetap sertakan folder Galeri
+!assets/img/Galeri/.gitkeep
+
+# Abaikan seluruh file di dalam folder Help
+assets/img/Help/*
+
+# Tetap sertakan folder Help
+!assets/img/Help/.gitkeep
+
+# Abaikan seluruh file di dalam folder Marchandise
+assets/img/Marchandise/*
+
+# Tetap sertakan folder Marchandise
+!assets/img/Marchandise/.gitkeep
+
+# Abaikan seluruh file di dalam folder Medsos
+assets/img/Medsos/*
+
+# Tetap sertakan folder Medsos
+!assets/img/Medsos/.gitkeep
+
+# Abaikan seluruh file di dalam folder Poster
+assets/img/Poster/*
+
+# Tetap sertakan folder Poster
+!assets/img/Poster/.gitkeep
+
+# Abaikan seluruh file di dalam folder Rute
+assets/img/Rute/*
+
+# Tetap sertakan folder Rute
+!assets/img/Rute/.gitkeep
+
+# Abaikan seluruh file di dalam folder Sertifikat
+assets/img/Sertifikat/*
+
+# Tetap sertakan folder Sertifikat
+!assets/img/Sertifikat/.gitkeep
+
+# Abaikan seluruh file di dalam folder User
+assets/img/User/*
+
+# Tetap sertakan folder User
+!assets/img/User/.gitkeep
+
+# Abaikan seluruh file di dalam folder Vidio
+assets/img/Vidio/*
+
+# Tetap sertakan folder Vidio
+!assets/img/Vidio/.gitkeep
+
+# Abaikan seluruh file di dalam folder Web
+assets/img/Web/*
+
+# Tetap sertakan folder Web
+!assets/img/Web/.gitkeep
+
+# ==========================================
+# 2. DEPENDENCIES & PACKAGE MANAGERS
+# ==========================================
+node_modules/
+vendor/
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+
+# ==========================================
+# 3. HASIL BUILD & OUTPUT PRODUKSI
+# ==========================================
+dist/
+build/
+out/
+.next/
+.nuxt/
+*.min.js
+*.min.css
+
+# ==========================================
+# 4. LOG, CACHE & DATABASE LOKAL
+# ==========================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.cache/
+.tmp/
+temp/
+*.sqlite
+*.sqlite3
+*.db
+
+# ==========================================
+# 5. SISTEM OPERASI (OS)
+# ==========================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+*~
+
+# ==========================================
+# 6. CODE EDITOR & IDE
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-workspace

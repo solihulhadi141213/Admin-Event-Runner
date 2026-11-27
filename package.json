@@ -1,0 +1,20 @@
+{
+  "dependencies": {
+    "@boxicons/js": "^1.0.1",
+    "apexcharts": "^8.9.2",
+    "bootstrap": "^5.3.8",
+    "bootstrap-icons": "^1.13.2",
+    "boxicons": "^2.1.4",
+    "chart.js": "^4.6.2",
+    "echarts": "^6.1.0",
+    "html5-qrcode": "^2.3.8",
+    "jquery": "^4.1.0",
+    "jquery-mask-plugin": "^1.14.16",
+    "mdb-ui-kit": "^9.3.0",
+    "quill": "^2.0.3",
+    "remixicon": "^4.9.1",
+    "signature_pad": "^5.1.8",
+    "sweetalert2": "^11.26.26",
+    "tinymce": "^8.11.0"
+  }
+}
