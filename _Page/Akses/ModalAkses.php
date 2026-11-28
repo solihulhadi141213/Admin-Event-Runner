@@ -98,14 +98,14 @@
         <div class="modal-content">
             <form action="javascript:void(0);" id="ProsesTambahAkses" autocomplete="off">
                 <div class="modal-header">
-                    <h5 class="modal-title text-dak"><i class="bi bi-plus"></i> Tambah Akses</h5>
+                    <h5 class="modal-title text-dark"><i class="bi bi-plus"></i> Tambah Akses</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label for="nama_akses">
-                                <small>Nama Lengkap</small>
+                                <small>Nama Lengkap <span class="text-danger">*</span></small>
                             </label>
                         </div>
                         <div class="col-md-8">
@@ -115,20 +115,16 @@
                                 </span>
                                 <input type="text" name="nama_akses" id="nama_akses" class="form-control">
                                 <span class="input-group-text" id="inputGroupPrepend">
-                                    <small>
-                                        <code class="text text-dark" id="nama_akses_length">0/100</code>
-                                    </small>
+                                    <small class="text-dark" id="nama_akses_length">0/100</small>
                                 </span>
                             </div>
-                            <small>
-                                <code class="text text-grayish">Nama lengkap pengguna</code>
-                            </small>
+                            <small class="text-muted">Nama lengkap pengguna</small>
                         </div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label for="kontak_akses">
-                                <small>No Kontak/HP</small>
+                                <small>No Kontak/HP <span class="text-danger">*</span></small>
                             </label>
                         </div>
                         <div class="col-md-8">
@@ -138,20 +134,16 @@
                                 </span>
                                 <input type="text" name="kontak_akses" id="kontak_akses" class="form-control" placeholder="62">
                                 <span class="input-group-text" id="inputGroupPrepend">
-                                    <small>
-                                        <code class="text text-dark" id="kontak_akses_length">0/20</code>
-                                    </small>
+                                    <small class="text-dark" id="kontak_akses_length">0/20</small>
                                 </span>
                             </div>
-                            <small>
-                                <code class="text text-grayish">Kontak/HP yang bisa dihubungi</code>
-                            </small>
+                            <small class="text-muted">Kontak/HP yang bisa dihubungi</small>
                         </div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label for="email_akses">
-                                <small>Email</small>
+                                <small>Email <span class="text-danger">*</span></small>
                             </label>
                         </div>
                         <div class="col-md-8">
@@ -163,37 +155,35 @@
                                 </span>
                                 <input type="email" name="email_akses" id="email_akses" class="form-control" placeholder="email@domain.com">
                             </div>
-                            <small>
-                                <code class="text text-grayish">Alamat email pengguna yang valid</code>
-                            </small>
+                            <small class="text-muted">Alamat email pengguna yang valid</small>
                         </div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label for="akses">
-                                <small>Akses/Entitias</small>
+                                <small>Akses/Entitias <span class="text-danger">*</span></small>
                             </label>
                         </div>
                         <div class="col-md-8">
                             <select name="akses" id="akses" class="form-control">
                                 <option value="">Pilih</option>
                                 <?php
-                                    $Jumlah = mysqli_num_rows(mysqli_query($Conn, "SELECT*FROM akses_entitas"));
-                                    if(!empty($Jumlah)){
-                                        //Array Data Mitra
-                                        $QryMitra = mysqli_query($Conn, "SELECT akses FROM akses_entitas ORDER BY akses ASC");
-                                        while ($DataMitra = mysqli_fetch_array($QryMitra)) {
-                                            $akses= $DataMitra['akses'];
-                                            echo '<option value="'.$akses.'">'.$akses.'</option>';
+                                    // Ambil daftar entitas akses menggunakan Prepared Statement
+                                    $stmtEntitas = $Conn->prepare("SELECT akses FROM akses_entitas ORDER BY akses ASC");
+                                    $stmtEntitas->execute();
+                                    $resEntitas = $stmtEntitas->get_result();
+                                    if ($resEntitas->num_rows > 0) {
+                                        while ($DataEntitas = $resEntitas->fetch_assoc()) {
+                                            $aksesOpt = htmlspecialchars($DataEntitas['akses'] ?? '', ENT_QUOTES, 'UTF-8');
+                                            echo '<option value="' . $aksesOpt . '">' . $aksesOpt . '</option>';
                                         }
-                                    }else{
+                                    } else {
                                         echo '<option value="">Tidak Ada Entitas Akses</option>';
                                     }
+                                    $stmtEntitas->close();
                                 ?>
                             </select>
-                            <small>
-                                <code class="text text-grayish">Tingkat level akses yang digunakan berdasarkan entitias</code>
-                            </small>
+                            <small class="text-muted">Tingkat level akses yang digunakan berdasarkan entitias</small>
                         </div>
                     </div>
                     <div class="row mb-3">
@@ -204,15 +194,13 @@
                         </div>
                         <div class="col-md-8">
                             <input type="file" name="image_akses" id="image_akses" class="form-control">
-                            <small class="credit">
-                                <code class="text text-grayish">Maximum File 2 Mb (PNG, JPG, JPEG, GIF)</code>
-                            </small>
+                            <small class="text-muted">Maximum File 2 Mb (PNG, JPG, JPEG, GIF)</small>
                         </div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label for="password1">
-                                <small>Password</small>
+                                <small>Password <span class="text-danger">*</span></small>
                             </label>
                         </div>
                         <div class="col-md-8">
@@ -224,20 +212,16 @@
                                 </span>
                                 <input type="password" name="password1" id="password1" class="form-control">
                                 <span class="input-group-text" id="inputGroupPrepend">
-                                    <small>
-                                        <code class="text text-dark" id="password1_length">0/20</code>
-                                    </small>
+                                    <small class="text-dark" id="password1_length">0/20</small>
                                 </span>
                             </div>
-                            <small class="credit">
-                                <code class="text text-grayish">Password terdiri dari 6-20 karakter angka dan huruf</code>
-                            </small>
+                            <small class="text-muted">Password terdiri dari 6-20 karakter angka dan huruf</small>
                         </div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-4">
                             <label for="password2">
-                                <small>Ulangi Password</small>
+                                <small>Ulangi Password <span class="text-danger">*</span></small>
                             </label>
                         </div>
                         <div class="col-md-8">
@@ -249,23 +233,19 @@
                                 </span>
                                 <input type="password" name="password2" id="password2" class="form-control">
                             </div>
-                            <small class="credit">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" value="Tampilkan" id="TampilkanPassword" name="TampilkanPassword">
-                                    <label class="form-check-label" for="TampilkanPassword">
-                                        <code class="text text-grayish">Tampilkan Password</code>
-                                    </label>
-                                </div>
-                            </small>
+                            <div class="form-check mt-1">
+                                <input class="form-check-input" type="checkbox" value="Tampilkan" id="TampilkanPassword" name="TampilkanPassword">
+                                <label class="form-check-label" for="TampilkanPassword">
+                                    <small class="text-muted">Tampilkan Password</small>
+                                </label>
+                            </div>
                         </div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-4"></div>
                         <div class="col-md-8">
-                            <small id="NotifikasiTambahAkses">
-                                <code class="text text-primary">
-                                    Pastikan data yang anda input sudahh sesuai
-                                </code>
+                            <small id="NotifikasiTambahAkses" class="text-primary">
+                                Pastikan data yang anda input sudah sesuai
                             </small>
                         </div>
                     </div>
@@ -453,9 +433,7 @@
                     </div>
                     <div class="row">
                         <div class="col-md-12">
-                            <small class="credit">
-                                <code class="text text-primary">Pastikan Data Yang Anda Input Sudah Sesuai</code>
-                            </small>
+                            <small class="text-primary">Pastikan Data Yang Anda Input Sudah Sesuai</small>
                         </div>
                     </div>
                     <div class="row">

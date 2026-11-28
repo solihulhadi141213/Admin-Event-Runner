@@ -87,12 +87,12 @@
                             //Buat Metadata
                             $list_vidio=[];
                             while ($DataVidio = $ResultVidio->fetch_assoc()) {
-                                $id_web_vidio=$DataVidio['id_web_vidio'];
-                                $sumber_vidio=$DataVidio['sumber_vidio'];
-                                $title_vidio=$DataVidio['title_vidio'];
-                                $deskripsi=$DataVidio['deskripsi'];
-                                $datetime=$DataVidio['datetime'];
-                                $thumbnail=$DataVidio['thumbnail'];
+                                $id_web_vidio = $DataVidio['id_web_vidio'];
+                                $sumber_vidio = $DataVidio['sumber_vidio'];
+                                $title_vidio  = $DataVidio['title_vidio'];
+                                $deskripsi    = $DataVidio['deskripsi'];
+                                $datetime     = $DataVidio['datetime'];
+                                $thumbnail    = $DataVidio['thumbnail'];
                                 if(!empty($thumbnail)){
                                     $thumbnail_path="$base_url/_Api/Vidio/ImageProxy.php?thumbnail=$thumbnail";
                                 }else{

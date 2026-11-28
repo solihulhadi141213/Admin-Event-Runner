@@ -41,25 +41,26 @@
                     $email = validateAndSanitizeInput($Tangkap['email']);
                     $id_member_login = validateAndSanitizeInput($Tangkap['id_member_login']);
                     $kode_transaksi = validateAndSanitizeInput($Tangkap['kode_transaksi']);
-                    //Validasi Tipe Dan Karakter Data
-                    if (strlen($Tangkap['id_member_login']) > 36) { 
-                        $ValidasiJumlahKarakter= 'ID Login Tidak Valid Karena Terlalu Panjang'; 
-                    }else{
-                        if (strlen($Tangkap['kode_transaksi']) > 36) { 
-                            $ValidasiJumlahKarakter= 'Kode Transaksi Tidak Valid Karena Terlalu Panjang'; 
-                        }else{
-                            $ValidasiJumlahKarakter='Valid'; 
-                        }
+
+                    // Validasi Tipe Dan Karakter Data
+                    if (strlen($Tangkap['id_member_login']) > 36) {
+                        $ValidasiJumlahKarakter = 'ID Login Tidak Valid Karena Terlalu Panjang';
+                    } else if (strlen($Tangkap['kode_transaksi']) > 36) {
+                        $ValidasiJumlahKarakter = 'Kode Transaksi Tidak Valid Karena Terlalu Panjang';
+                    } else {
+                        $ValidasiJumlahKarakter = 'Valid';
                     }
-                    if($ValidasiJumlahKarakter!=="Valid"){
+
+                    if ($ValidasiJumlahKarakter !== "Valid") {
                         $keterangan = $ValidasiJumlahKarakter;
-                    }else{
+                    } else {
                         // Validasi x-token menggunakan prepared statements
-                        $stmt = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
-                        $stmt->bind_param("s", $xtoken);
-                        $stmt->execute();
-                        $result = $stmt->get_result();
-                        $DataValidasiToken = $result->fetch_assoc();
+                        $stmtToken = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
+                        $stmtToken->bind_param("s", $xtoken);
+                        $stmtToken->execute();
+                        $resultToken = $stmtToken->get_result();
+                        $DataValidasiToken = $resultToken->fetch_assoc();
+                        $stmtToken->close();
 
                         if ($DataValidasiToken) {
                             $datetime_creat = $DataValidasiToken['datetime_creat'];
@@ -70,64 +71,88 @@
                                 $id_api_session = $DataValidasiToken['id_api_session'];
                                 $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
                                 $title_api_key = GetDetailData($Conn, 'setting_api_key', 'id_setting_api_key', $id_setting_api_key, 'title_api_key');
-                                
-                                // Validasi Email dan Password
-                                $stmt = $Conn->prepare("SELECT * FROM member_login WHERE id_member_login = ?");
-                                $stmt->bind_param("s", $id_member_login);
-                                $stmt->execute();
-                                $result = $stmt->get_result();
-                                $DataMember = $result->fetch_assoc();
+
+                                // Validasi id_member_login
+                                $stmtMember = $Conn->prepare("SELECT * FROM member_login WHERE id_member_login = ?");
+                                $stmtMember->bind_param("s", $id_member_login);
+                                $stmtMember->execute();
+                                $resultMember = $stmtMember->get_result();
+                                $DataMember = $resultMember->fetch_assoc();
+                                $stmtMember->close();
+
                                 if (!empty($DataMember['id_member'])) {
-                                    $id_member=$DataMember['id_member'];
-                                    $datetime_expired=$DataMember['datetime_expired'];
-                                    //Cek Apakah Sessi Login Sudah Berakhir?
-                                    if($datetime_expired<$now){
+                                    $id_member = $DataMember['id_member'];
+                                    $datetime_expired = $DataMember['datetime_expired'];
+                                    // Cek Apakah Sessi Login Sudah Berakhir?
+                                    if ($datetime_expired < $now) {
                                         $keterangan = "Sessi Login Sudah Berakhir";
-                                    }else{
-                                        //Validasi kode_transaksi
-                                        $ValidasiKodeTransaksi=GetDetailData($Conn, 'transaksi', 'kode_transaksi', $kode_transaksi, 'kode_transaksi');
-                                        if(empty($ValidasiKodeTransaksi)){
-                                            $keterangan="Kode Transaksi Event Tidak Valid";
-                                        }else{
-                                            //Buka Informasi Member
-                                            $id_member=GetDetailData($Conn, 'transaksi', 'kode_transaksi', $kode_transaksi, 'id_member');
-                                            $raw_member=GetDetailData($Conn, 'transaksi', 'kode_transaksi', $kode_transaksi, 'raw_member');
-                                            $jumlah=GetDetailData($Conn, 'transaksi', 'kode_transaksi', $kode_transaksi, 'jumlah');
-                                            //Apabila Kode Transaksi Tidak Ada
-                                            if(empty($jumlah)){
-                                                $keterangan="Tidak ada jumlah uang yang harus dibayar";
-                                            }else{
-                                                $datetime=GetDetailData($Conn, 'transaksi', 'kode_transaksi', $kode_transaksi, 'datetime');
-                                                $jumlah=GetDetailData($Conn, 'transaksi', 'kode_transaksi', $kode_transaksi, 'jumlah');
-                                                $status=GetDetailData($Conn, 'transaksi', 'kode_transaksi', $kode_transaksi, 'status');
-                                                //Buka Raw Member
-                                                $array=json_decode($raw_member, true);
-                                                $nama=$array['nama'];
-                                                $email=$array['email'];
-                                                $kontak=$array['kontak'];
-                                                $id_member=$array['id_member'];
-                                                $last_name=$array['last_name'];
-                                                $first_name=$array['first_name'];
-                                                // Ambil Server Key dan Production dari database
-                                                $api_key = GetDetailData($Conn, 'setting_payment', 'id_setting_payment', '1', 'api_key');
-                                                $server_key = GetDetailData($Conn, 'setting_payment', 'id_setting_payment', '1', 'server_key');
-                                                $production = GetDetailData($Conn, 'setting_payment', 'id_setting_payment', '1', 'production');
-                                                $api_payment_url =GetDetailData($Conn, 'setting_payment', 'id_setting_payment', '1', 'api_payment_url');
-                                                //Buka Pengaturan
-                                                $urll_call_back=GetDetailData($Conn,'setting_payment','id_setting_payment ','1','urll_call_back');
-                                                $id_marchant=GetDetailData($Conn,'setting_payment','id_setting_payment ','1','id_marchant');
-                                                $client_key=GetDetailData($Conn,'setting_payment','id_setting_payment ','1','client_key');
-                                                $snap_url=GetDetailData($Conn,'setting_payment','id_setting_payment ','1','snap_url');
-                                                $production=GetDetailData($Conn,'setting_payment','id_setting_payment ','1','production');
-                                                $aktif_payment_gateway=GetDetailData($Conn,'setting_payment','id_setting_payment ','1','aktif_payment_gateway');
-                                                //Buat Snap Token
-                                                $order_id=GenerateToken(32);
-                                                // Set header
-                                                $headers = array(
-                                                    'Content-Type: Application/x-www-form-urlencoded',
+                                    } else {
+                                        // Validasi & ambil data transaksi dalam 1 query
+                                        // (menggantikan 7x GetDetailData pada tabel transaksi)
+                                        $stmtTrx = $Conn->prepare(
+                                            "SELECT kode_transaksi, id_member, raw_member, jumlah, datetime, status
+                                             FROM transaksi WHERE kode_transaksi = ?"
+                                        );
+                                        $stmtTrx->bind_param("s", $kode_transaksi);
+                                        $stmtTrx->execute();
+                                        $resultTrx = $stmtTrx->get_result();
+                                        $DataTransaksi = $resultTrx->fetch_assoc();
+                                        $stmtTrx->close();
+
+                                        if (empty($DataTransaksi)) {
+                                            $keterangan = "Kode Transaksi Event Tidak Valid";
+                                        } else {
+                                            $id_member = $DataTransaksi['id_member'];
+                                            $raw_member = $DataTransaksi['raw_member'];
+                                            $jumlah = $DataTransaksi['jumlah'];
+                                            $datetime = $DataTransaksi['datetime'];
+                                            $status = $DataTransaksi['status'];
+
+                                            if (empty($jumlah)) {
+                                                $keterangan = "Tidak ada jumlah uang yang harus dibayar";
+                                            } else {
+                                                // Buka Raw Member
+                                                $array = json_decode($raw_member, true);
+                                                $nama = $array['nama'] ?? '';
+                                                $email = $array['email'] ?? '';
+                                                $kontak = $array['kontak'] ?? '';
+                                                $id_member = $array['id_member'] ?? '';
+                                                $last_name = $array['last_name'] ?? '';
+                                                $first_name = $array['first_name'] ?? '';
+
+                                                // Ambil semua setting_payment dalam 1 query
+                                                // (menggantikan 8x GetDetailData pada tabel setting_payment)
+                                                $stmtPayment = $Conn->prepare(
+                                                    "SELECT api_key, server_key, production, api_payment_url,
+                                                            urll_call_back, id_marchant, client_key, snap_url,
+                                                            aktif_payment_gateway
+                                                     FROM setting_payment WHERE id_setting_payment = ?"
                                                 );
+                                                $paymentId = '1';
+                                                $stmtPayment->bind_param("s", $paymentId);
+                                                $stmtPayment->execute();
+                                                $resultPayment = $stmtPayment->get_result();
+                                                $DataPayment = $resultPayment->fetch_assoc();
+                                                $stmtPayment->close();
+
+                                                $api_key = $DataPayment['api_key'] ?? '';
+                                                $server_key = $DataPayment['server_key'] ?? '';
+                                                $production = $DataPayment['production'] ?? '';
+                                                $api_payment_url = $DataPayment['api_payment_url'] ?? '';
+                                                $urll_call_back = $DataPayment['urll_call_back'] ?? '';
+                                                $id_marchant = $DataPayment['id_marchant'] ?? '';
+                                                $client_key = $DataPayment['client_key'] ?? '';
+                                                $snap_url = $DataPayment['snap_url'] ?? '';
+                                                $aktif_payment_gateway = $DataPayment['aktif_payment_gateway'] ?? '';
+
+                                                // Buat Snap Token
+                                                $order_id = GenerateToken(32);
+                                                // Set header
+                                                $curlHeaders = [
+                                                    'Content-Type: Application/x-www-form-urlencoded',
+                                                ];
                                                 // Array data untuk dikirim via CURL
-                                                $order = array(
+                                                $order = [
                                                     "order_id" => $order_id,
                                                     "gross_amount" => $jumlah,
                                                     "first_name" => $first_name,
@@ -135,81 +160,73 @@
                                                     "email" => $email,
                                                     "phone" => $kontak,
                                                     "kode_transaksi" => $kode_transaksi,
-                                                );
-                                                $arr = array(
+                                                ];
+                                                $arr = [
                                                     "api_key" => $api_key,
                                                     "order" => $order
-                                                );
+                                                ];
                                                 $json = json_encode($arr);
 
                                                 // CURL init
                                                 $curl = curl_init();
                                                 curl_setopt($curl, CURLOPT_URL, "$api_payment_url/GenerateSnapToken.php");
-                                                curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
-                                                curl_setopt($curl, CURLOPT_TIMEOUT, 10); // Timeout lebih lama
+                                                curl_setopt($curl, CURLOPT_HTTPHEADER, $curlHeaders);
+                                                curl_setopt($curl, CURLOPT_TIMEOUT, 10);
                                                 curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false);
+                                                curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
                                                 curl_setopt($curl, CURLOPT_CUSTOMREQUEST, "POST");
                                                 curl_setopt($curl, CURLOPT_POSTFIELDS, $json);
                                                 curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-                                                curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false);
-                                                curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 0);
                                                 // Eksekusi CURL dan cek error
                                                 $response_curl = curl_exec($curl);
                                                 if ($response_curl === false) {
-                                                    $response_service= 'CURL Error: ' . curl_error($curl);
+                                                    $response_service = 'CURL Error: ' . curl_error($curl);
                                                 } else {
-                                                    $data = json_decode($response_curl, true); // Decode response JSON
+                                                    $data = json_decode($response_curl, true);
                                                     if (json_last_error() === JSON_ERROR_NONE) {
-                                                        $code_service = $data["code"];
+                                                        $code_service = $data["code"] ?? '';
                                                         if ($code_service == "200") {
-                                                            $response_service= 'success';
-                                                            $snap_token= $data["token"];
+                                                            $response_service = 'success';
+                                                            $snap_token = $data["token"];
                                                         } else {
-                                                            $response_service= 'Snap Token Gagal Dibuat! Kode: ' . $code;
+                                                            $response_service = 'Snap Token Gagal Dibuat! Kode: ' . $code_service;
                                                         }
                                                     } else {
-                                                        $response_service= 'Error pada decoding JSON: '.$response_curl.' ' . json_last_error_msg();
+                                                        $response_service = 'Error pada decoding JSON: ' . $response_curl . ' ' . json_last_error_msg();
                                                     }
                                                 }
-                                                // Tutup CURL
-                                                curl_close($curl);
-                                                //Apabila Response Gagal
-                                                if($response_service!=="success"){
-                                                    $keterangan=$response_service;
-                                                }else{
-                                                    $status="Pending";
-                                                    //Simpan Ke dalam Transaksi Paymenta
-                                                    $query = "INSERT INTO transaksi_payment (
-                                                        kode_transaksi, 
-                                                        order_id, 
-                                                        snap_token, 
-                                                        datetime, 
-                                                        status
-                                                    ) VALUES (
-                                                        ?,  
-                                                        ?, 
-                                                        ?, 
-                                                        ?,  
-                                                        ?
-                                                    )";
-                                                    $stmt = $Conn->prepare($query);
-                                                    $stmt->bind_param(
-                                                        "sssss", 
-                                                        $kode_transaksi, 
-                                                        $order_id, 
-                                                        $snap_token, 
-                                                        $now, 
+                                                // PHP 8.5: curl_close() sudah deprecated & tidak diperlukan
+                                                // Resource curl otomatis dibersihkan saat variabel keluar dari scope
+                                                unset($curl);
+
+                                                // Apabila Response Gagal
+                                                if ($response_service !== "success") {
+                                                    $keterangan = $response_service;
+                                                } else {
+                                                    $status = "Pending";
+                                                    // Simpan Ke dalam Transaksi Payment
+                                                    $stmtInsert = $Conn->prepare(
+                                                        "INSERT INTO transaksi_payment (
+                                                            kode_transaksi, order_id, snap_token, datetime, status
+                                                        ) VALUES (?, ?, ?, ?, ?)"
+                                                    );
+                                                    $stmtInsert->bind_param(
+                                                        "sssss",
+                                                        $kode_transaksi,
+                                                        $order_id,
+                                                        $snap_token,
+                                                        $now,
                                                         $status
                                                     );
-                                                    if ($stmt->execute()) {
-                                                        $metadata= [
+                                                    if ($stmtInsert->execute()) {
+                                                        $metadata = [
                                                             "kode_transaksi" => $kode_transaksi,
                                                             "order_id" => $order_id,
                                                             "snap_token" => $snap_token,
                                                             "datetime" => $now,
                                                             "status" => $status
                                                         ];
-                                                        //menyimpan Log
+                                                        // Menyimpan Log
                                                         $SimpanLog = insertLogApi($Conn, $id_setting_api_key, $title_api_key, $service_name, 200, "success", $now);
                                                         if ($SimpanLog !== "Success") {
                                                             $keterangan = "Gagal Menyimpan Log Service";
@@ -218,10 +235,11 @@
                                                             $keterangan = "success";
                                                             $code = 200;
                                                         }
-                                                    }else{
+                                                    } else {
                                                         $keterangan = "Terjadi kesalahan pada saat menyimpan data pembayaran";
                                                         $code = 201;
                                                     }
+                                                    $stmtInsert->close();
                                                 }
                                             }
                                         }
@@ -235,8 +253,6 @@
                         } else {
                             $keterangan = "X-Token Yang Digunakan Tidak Valid";
                         }
-                        
-                        $stmt->close();
                     }
                 }
             }

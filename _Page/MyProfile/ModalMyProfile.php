@@ -272,28 +272,20 @@
                 <div class="modal-body">
                     <div class="row mb-3">
                         <div class="col-md-4">
-                            <label for="subjek_laporan">Subjek/Judul</label>
+                            <label for="subjek_laporan">Subjek/Judul <span class="text-danger">*</span></label>
                         </div>
                         <div class="col-md-8">
                             <input type="text" name="subjek_laporan" id="subjek_laporan" class="form-control">
-                            <small class="credit">
-                                <code class="text text-grayish" id="PanjangKarakterSubjek">
-                                    Max: 0/200
-                                </code>
-                            </small>
+                            <small class="text-muted" id="PanjangKarakterSubjek">Max: 0/200</small>
                         </div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-4">
-                            <label for="laporan">Isi Laporan</label>
+                            <label for="laporan">Isi Laporan <span class="text-danger">*</span></label>
                         </div>
                         <div class="col-md-8">
-                                <textarea name="laporan" id="laporan" class="form-control"></textarea>
-                                <small class="credit">
-                                    <code class="text text-grayish" id="PanjangKarakterLaporan">
-                                        Max: 0/500
-                                    </code>
-                                </small>
+                            <textarea name="laporan" id="laporan" class="form-control"></textarea>
+                            <small class="text-muted" id="PanjangKarakterLaporan">Max: 0/500</small>
                         </div>
                     </div>
                     <div class="row mb-3">
@@ -302,11 +294,7 @@
                         </div>
                         <div class="col-md-8">
                             <input type="file" name="lapiran" id="lapiran" class="form-control">
-                            <small class="credit">
-                                <code class="text text-grayish">
-                                    File lampiran tidak lebih dari 2 Mb (JPG, JPEG, PNG dan GIF)
-                                </code>
-                            </small>
+                            <small class="text-muted">File lampiran tidak lebih dari 2 Mb (JPG, JPEG, PNG dan GIF)</small>
                         </div>
                     </div>
                     <div class="row mb-3">

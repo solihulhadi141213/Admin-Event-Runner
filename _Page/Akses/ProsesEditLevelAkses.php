@@ -1,90 +1,79 @@
 <?php
-    //Koneksi
+    // Koneksi
     include "../../_Config/Connection.php";
     include "../../_Config/GlobalFunction.php";
     include "../../_Config/Session.php";
-    //Time Zone
     date_default_timezone_set('Asia/Jakarta');
-    //Time Now Tmp
-    $now=date('Y-m-d H:i:s');
-    if(empty($SessionIdAkses)){
+    $now = date('Y-m-d H:i:s');
+
+    if (empty($SessionIdAkses)) {
         echo '<small class="text-danger">Sesi Akses Sudah Berakhir, Silahkan Login Ulang</small>';
-    }else{
-        //Validasi id_akses tidak boleh kosong
-        if(empty($_POST['id_akses'])){
-            echo '<small class="text-danger">ID Akses tidak boleh kosong</small>';
-        }else{
-            //Validasi akses tidak boleh kosong
-            if(empty($_POST['akses'])){
-                echo '<small class="text-danger">Level Akses tidak boleh kosong</small>';
-            }else{
-                //Variabel Lainnya
-                $id_akses=$_POST['id_akses'];
-                $akses=$_POST['akses'];
-                //Bersihkan Variabel
-                $id_akses=validateAndSanitizeInput($id_akses);
-                $akses=validateAndSanitizeInput($akses);
-                //Update Level Akses
-                $UpdateAkses = mysqli_query($Conn,"UPDATE akses SET 
-                    akses='$akses'
-                WHERE id_akses='$id_akses'") or die(mysqli_error($Conn)); 
-                if($UpdateAkses){
-                    //Menghapus Role Lama
-                    $HapusRoleAkses = mysqli_query($Conn, "DELETE FROM akses_ijin WHERE id_akses='$id_akses'") or die(mysqli_error($Conn));
-                    if($HapusRoleAkses){
-                        //Uiid Entitias
-                        $uuid_akses_entitas=GetDetailData($Conn,'akses_entitas','akses',$akses,'uuid_akses_entitas');
-                        $JumlahRole =mysqli_num_rows(mysqli_query($Conn, "SELECT id_akses_referensi FROM akses_referensi WHERE uuid_akses_entitas='$uuid_akses_entitas'"));
-                        //Loop Referensi Berdasarkan Uiid Entitias
-                        $JumlahRoleValid=0;
-                        $query = mysqli_query($Conn, "SELECT*FROM akses_referensi WHERE uuid_akses_entitas='$uuid_akses_entitas'");
-                        while ($data = mysqli_fetch_array($query)) {
-                            $id_akses_fitur= $data['id_akses_fitur'];
-                            $KodeFitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'kode');
-                            $NamaFitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'nama');
-                            $kategoriFitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'kategori');
-                            if(empty($KodeFitur)){
-                                $JumlahRoleValid=$JumlahRoleValid+0;
-                            }else{
-                                $EntryIjinAkses="INSERT INTO akses_ijin (
-                                    id_akses,
-                                    id_akses_fitur,
-                                    kode,
-                                    nama,
-                                    kategori
-                                ) VALUES (
-                                    '$id_akses',
-                                    '$id_akses_fitur',
-                                    '$KodeFitur',
-                                    '$NamaFitur',
-                                    '$kategoriFitur'
-                                )";
-                                $InputIjinAkses=mysqli_query($Conn, $EntryIjinAkses);
-                                if($InputIjinAkses){
-                                    $JumlahRoleValid=$JumlahRoleValid+1;
-                                }else{
-                                    $JumlahRoleValid=$JumlahRoleValid+0;
-                                }
-                            }
-                        }
-                        if($JumlahRoleValid==$JumlahRole){
-                            $kategori_log="Akses";
-                            $deskripsi_log="Edit Level Akses";
-                            $InputLog=addLog($Conn,$SessionIdAkses,$now,$kategori_log,$deskripsi_log);
-                            if($InputLog=="Success"){
-                                echo '<small class="text-success" id="NotifikasiEditLevelAksesBerhasil">Success</small>';
-                            }else{
-                                echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan log aktivitas</small>';
-                            }
-                            
-                        }else{
-                            echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan data ijin akses</small>';
-                        }
-                    }else{
-                        echo '<small class="text-danger">Terjadi kesalahan pada saat menghapus ijin akses</small>';
-                    }
-                }
-            }
+        exit;
+    }
+    if (empty($_POST['id_akses'])) {
+        echo '<small class="text-danger">ID Akses tidak boleh kosong</small>';
+        exit;
+    }
+    if (empty($_POST['akses'])) {
+        echo '<small class="text-danger">Level Akses tidak boleh kosong</small>';
+        exit;
+    }
+
+    $id_akses = validateAndSanitizeInput($_POST['id_akses']);
+    $akses = validateAndSanitizeInput($_POST['akses']);
+
+    // Update Level Akses menggunakan Prepared Statement
+    $stmtUpdate = $Conn->prepare("UPDATE akses SET akses = ?, datetime_update = ? WHERE id_akses = ?");
+    $stmtUpdate->bind_param("sss", $akses, $now, $id_akses);
+    $updateOk = $stmtUpdate->execute();
+    $stmtUpdate->close();
+
+    if (!$updateOk) {
+        echo '<small class="text-danger">Terjadi kesalahan pada saat memperbarui level akses</small>';
+        exit;
+    }
+
+    // Hapus role lama menggunakan Prepared Statement
+    $stmtDel = $Conn->prepare("DELETE FROM akses_ijin WHERE id_akses = ?");
+    $stmtDel->bind_param("s", $id_akses);
+    $delOk = $stmtDel->execute();
+    $stmtDel->close();
+
+    if (!$delOk) {
+        echo '<small class="text-danger">Terjadi kesalahan pada saat menghapus ijin akses</small>';
+        exit;
+    }
+
+    // Ambil uuid_akses_entitas dan salin izin dalam 1 query INSERT-SELECT
+    $stmtEntitas = $Conn->prepare("SELECT uuid_akses_entitas FROM akses_entitas WHERE akses = ? LIMIT 1");
+    $stmtEntitas->bind_param("s", $akses);
+    $stmtEntitas->execute();
+    $entitasRow = $stmtEntitas->get_result()->fetch_assoc();
+    $stmtEntitas->close();
+
+    $uuid_akses_entitas = $entitasRow['uuid_akses_entitas'] ?? '';
+    if (!empty($uuid_akses_entitas)) {
+        $stmtIzin = $Conn->prepare(
+            "INSERT INTO akses_ijin (id_akses, id_akses_fitur, kode, nama, kategori)
+             SELECT ?, ar.id_akses_fitur, af.kode, af.nama, af.kategori
+             FROM akses_referensi ar
+             INNER JOIN akses_fitur af ON ar.id_akses_fitur = af.id_akses_fitur
+             WHERE ar.uuid_akses_entitas = ? AND af.kode IS NOT NULL AND af.kode != ''"
+        );
+        $stmtIzin->bind_param("ss", $id_akses, $uuid_akses_entitas);
+        $izinOk = $stmtIzin->execute();
+        $stmtIzin->close();
+
+        if (!$izinOk) {
+            echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan data ijin akses</small>';
+            exit;
         }
+    }
+
+    $InputLog = addLog($Conn, $SessionIdAkses, $now, "Akses", "Edit Level Akses");
+    if ($InputLog === "Success") {
+        echo '<small class="text-success" id="NotifikasiEditLevelAksesBerhasil">Success</small>';
+    } else {
+        echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan log aktivitas</small>';
     }
 ?>

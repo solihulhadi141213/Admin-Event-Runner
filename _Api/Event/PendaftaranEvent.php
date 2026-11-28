@@ -62,6 +62,14 @@
                             if ($now >= $datetime_creat && $now <= $datetime_expired) {
                                 // Validasi member_login
                                 $stmtLogin = $Conn->prepare("SELECT id_member, datetime_expired FROM member_login WHERE id_member_login = ? LIMIT 1");
+                                // Validasi member_login dan ambil nama dari tabel member
+                                $stmtLogin = $Conn->prepare(
+                                    "SELECT ml.id_member, ml.datetime_expired, m.nama
+                                     FROM member_login ml
+                                     LEFT JOIN member m ON ml.id_member = m.id_member
+                                     WHERE ml.id_member_login = ?
+                                     LIMIT 1"
+                                );
                                 $stmtLogin->bind_param("s", $id_member_login);
                                 $stmtLogin->execute();
                                 $DataMember = $stmtLogin->get_result()->fetch_assoc();
@@ -70,6 +78,9 @@
                                 if (!empty($DataMember['id_member'])) {
                                     $id_member = $DataMember['id_member'];
                                     $datetime_expired = $DataMember['datetime_expired'];
+                                    $nama = !empty($Tangkap['nama'])
+                                        ? validateAndSanitizeInput($Tangkap['nama'])
+                                        : ($DataMember['nama'] ?? '');
 
                                     if ($datetime_expired < $now) {
                                         $keterangan = "Sessi Login Sudah Berakhir";

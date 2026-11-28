@@ -17,8 +17,13 @@
         echo '</div>';
     } else {
         $id_event_kategori = validateAndSanitizeInput($_GET['id']);
-        $event_kategori_validasi = GetDetailData($Conn, 'event_kategori', 'id_event_kategori', $id_event_kategori, 'id_event_kategori');
-        if (empty($event_kategori_validasi)) {
+        $stmt = $Conn->prepare("SELECT id_event_kategori, rute FROM event_kategori WHERE id_event_kategori = ? LIMIT 1");
+        $stmt->bind_param("s", $id_event_kategori);
+        $stmt->execute();
+        $dataKategori = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (empty($dataKategori['id_event_kategori'])) {
             echo '<div class="row mb-3">';
             echo '  <div class="col-md-12">';
             echo '      <div class="alert alert-danger border-1 alert-dismissible fade show" role="alert">';
@@ -31,9 +36,10 @@
             echo '  </div>';
             echo '</div>';
         } else {
-            $rute = GetDetailData($Conn, 'event_kategori', 'id_event_kategori', $id_event_kategori, 'rute');
-            $rute_path = "assets/img/Rute/" . basename($rute);
-            if (!file_exists($rute_path)) {
+            $rute = $dataKategori['rute'] ?? '';
+            $rute_file = basename($rute);
+            $rute_path = "assets/img/Rute/" . $rute_file;
+            if (empty($rute_file) || !is_file($rute_path)) {
                 echo '<div class="row mb-3">';
                 echo '  <div class="col-md-12">';
                 echo '      <div class="alert alert-danger border-1 alert-dismissible fade show" role="alert">';
@@ -46,7 +52,7 @@
                 echo '  </div>';
                 echo '</div>';
             } else {
-                if (!in_array(pathinfo($rute_path, PATHINFO_EXTENSION), ['gpx'])) {
+                if (strtolower(pathinfo($rute_path, PATHINFO_EXTENSION)) !== 'gpx') {
                     echo '<div class="row mb-3">';
                     echo '  <div class="col-md-12">';
                     echo '      <div class="alert alert-danger border-1 alert-dismissible fade show" role="alert">';
@@ -88,12 +94,14 @@
                                 <script>
                                     var map;
                                     function initMap() {
-                                        map = L.map('map').setView([-6.9329, 107.6024], 13); // Koordinat default
+                                        map = L.map('map', {
+                                            scrollWheelZoom: false
+                                        }).setView([-6.9329, 107.6024], 13); // Koordinat default
                                         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                                             maxZoom: 18,
                                             attribution: '© OpenStreetMap contributors'
                                         }).addTo(map);
-                                        var gpxFile = 'assets/img/Rute/<?php echo $rute; ?>'; // Path file GPX
+                                        var gpxFile = 'assets/img/Rute/<?php echo htmlspecialchars($rute_file, ENT_QUOTES, 'UTF-8'); ?>'; // Path file GPX
                                         new L.GPX(gpxFile, {
                                             async: true,
                                             marker_options: {

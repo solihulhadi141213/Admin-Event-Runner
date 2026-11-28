@@ -1,4 +1,4 @@
-﻿# Admin-Event-Runner
+# Admin-Event-Runner
 
 Aplikasi backend event runner untuk mengelola event, member, pendaftaran, dan pembelian merchandise. Aplikasi ini dirancang untuk memudahkan panitia dalam mengelola seluruh aspek acara baik secara online maupun offline.
 
@@ -32,7 +32,9 @@ Aplikasi ini dikembangkan menggunakan PHP native dengan database MySQL/MariaDB d
 ## ✨ Fitur Utama
 
 ### 1. Dashboard
-- Tampilan ringkasan dan statistik aplikasi
+- Tampilan ringkasan dan statistik aplikasi (total member, event, merchandise, transaksi)
+- Grafik pendaftaran member baru per bulan (ApexCharts) dengan indikator loading
+- Daftar 6 pendaftar member terbaru serta ringkasan status member, status event, dan kategori transaksi
 - Navigasi cepat ke berbagai modul
 
 ### 2. Manajemen Akses (Akses)

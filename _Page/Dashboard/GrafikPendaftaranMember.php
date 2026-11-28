@@ -5,8 +5,8 @@
     // Set timezone
     date_default_timezone_set('Asia/Jakarta');
 
-    // Inisialisasi variabel
-    $currentYear = date('Y');
+    // Inisialisasi variabel tahun berjalan
+    $currentYear = (int) date('Y');
     $data = [];
 
     // Query untuk menghitung jumlah pendaftaran per bulan

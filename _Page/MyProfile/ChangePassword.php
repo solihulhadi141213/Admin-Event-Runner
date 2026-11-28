@@ -13,18 +13,18 @@
             </div>
         </div>
         <div class="card-body">
-            <input type="hidden" name="id_akses" id="id_akses" value="<?php echo "$SessionIdAkses"; ?>">
+            <input type="hidden" name="id_akses" id="id_akses" value="<?php echo htmlspecialchars($SessionIdAkses, ENT_QUOTES, 'UTF-8'); ?>">
             <div class="row mt-3">
                 <div class="col-md-3">
-                    <label for="old_password">Password Lama</label>
+                    <label for="old_password">Password Lama <span class="text-danger">*</span></label>
                 </div>
                 <div class="col-md-9">
-                    <input type="password" name="old_password" id="old_password" class="form-control" value="">
+                    <input type="password" name="old_password" id="old_password" class="form-control" value="" autofocus>
                 </div>
             </div>
             <div class="row mt-3">
                 <div class="col-md-3">
-                    <label for="password1">Password Baru</label>
+                    <label for="password1">Password Baru <span class="text-danger">*</span></label>
                 </div>
                 <div class="col-md-9">
                     <input type="password" name="password1" id="password1" class="form-control" value="">
@@ -32,7 +32,7 @@
             </div>
             <div class="row mt-3">
                 <div class="col-md-3">
-                    <label for="password2">Ulangi Password</label>
+                    <label for="password2">Ulangi Password <span class="text-danger">*</span></label>
                 </div>
                 <div class="col-md-9">
                     <input type="password" name="password2" id="password2" class="form-control" value="">

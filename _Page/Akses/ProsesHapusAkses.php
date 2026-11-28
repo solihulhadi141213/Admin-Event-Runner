@@ -1,57 +1,65 @@
 <?php
-    //Koneksi
+    // Koneksi
     include "../../_Config/Connection.php";
     include "../../_Config/GlobalFunction.php";
     include "../../_Config/Session.php";
-    //Time Zone
     date_default_timezone_set('Asia/Jakarta');
-    //Time Now Tmp
-    $now=date('Y-m-d H:i:s');
-    if(empty($SessionIdAkses)){
+    $now = date('Y-m-d H:i:s');
+
+    if (empty($SessionIdAkses)) {
         echo '<small class="text-danger">Sesi Akses Sudah Berakhir, Silahkan Login Ulang</small>';
-    }else{
-        //Validasi id_akses tidak boleh kosong
-        if(empty($_POST['id_akses'])){
-            echo '<small class="text-danger">ID Akses tidak boleh kosong</small>';
-        }else{
-            //Variabel Lainnya
-            $id_akses=$_POST['id_akses'];
-            //Bersihkan Variabel
-            $id_akses=validateAndSanitizeInput($id_akses);
-            $image_akses=GetDetailData($Conn,'akses','id_akses',$id_akses,'image_akses');
-            //Proses hapus data
-            $HapusAkses = mysqli_query($Conn, "DELETE FROM akses WHERE id_akses='$id_akses'") or die(mysqli_error($Conn));
-            if ($HapusAkses) {
-                $HhapusIzinAkses = mysqli_query($Conn, "DELETE FROM akses_ijin WHERE id_akses='$id_akses'") or die(mysqli_error($Conn));
-                if ($HhapusIzinAkses) {
-                    if(!empty($image_akses)){
-                        $file = '../../assets/img/User/'.$image_akses.'';
-                        if (file_exists($file)) {
-                            if (unlink($file)) {
-                                $kategori_log="Akses";
-                                $deskripsi_log="Hapus Akses";
-                                $InputLog=addLog($Conn,$SessionIdAkses,$now,$kategori_log,$deskripsi_log);
-                                if($InputLog=="Success"){
-                                    echo '<span class="text-success" id="NotifikasiHapusAksesBerhasil">Success</span>';
-                                }else{
-                                    echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan log aktivitas</small>';
-                                }
-                            } else {
-                                echo '<span class="text-danger">Terjadi kesalahan pada saat menghapus file</span>';
-                            }
-                        }else{
-                            echo '<span class="text-success" id="NotifikasiHapusAksesBerhasil">Success</span>';
-                        }
-                    }else{
-                        echo '<span class="text-success" id="NotifikasiHapusAksesBerhasil">Success</span>';
-                    }
-                    
-                }else{
-                    echo '<span class="text-danger">Hapus Data Gagal</span>';
-                }
-            }else{
-                echo '<span class="text-danger">Hapus Data Gagal</span>';
-            }
+        exit;
+    }
+    if (empty($_POST['id_akses'])) {
+        echo '<small class="text-danger">ID Akses tidak boleh kosong</small>';
+        exit;
+    }
+
+    $id_akses = validateAndSanitizeInput($_POST['id_akses']);
+
+    // Ambil nama file foto sebelum data dihapus
+    $stmtInfo = $Conn->prepare("SELECT image_akses FROM akses WHERE id_akses = ? LIMIT 1");
+    $stmtInfo->bind_param("s", $id_akses);
+    $stmtInfo->execute();
+    $infoRow = $stmtInfo->get_result()->fetch_assoc();
+    $stmtInfo->close();
+    $image_akses = $infoRow['image_akses'] ?? '';
+
+    // Hapus data akses dan izin terkait menggunakan Prepared Statement
+    $stmtDelAkses = $Conn->prepare("DELETE FROM akses WHERE id_akses = ?");
+    $stmtDelAkses->bind_param("s", $id_akses);
+    $hapusAkses = $stmtDelAkses->execute();
+    $stmtDelAkses->close();
+
+    if (!$hapusAkses) {
+        echo '<small class="text-danger">Hapus Data Gagal</small>';
+        exit;
+    }
+
+    $stmtDelIzin = $Conn->prepare("DELETE FROM akses_ijin WHERE id_akses = ?");
+    $stmtDelIzin->bind_param("s", $id_akses);
+    $hapusIzin = $stmtDelIzin->execute();
+    $stmtDelIzin->close();
+
+    if (!$hapusIzin) {
+        echo '<small class="text-danger">Hapus Data Izin Akses Gagal</small>';
+        exit;
+    }
+
+    // Hapus file foto jika ada
+    if (!empty($image_akses)) {
+        $file = __DIR__ . '/../../assets/img/User/' . basename($image_akses);
+        if (is_file($file) && !unlink($file)) {
+            echo '<small class="text-danger">Terjadi kesalahan pada saat menghapus file</small>';
+            exit;
         }
+    }
+
+    // Simpan log aktivitas
+    $InputLog = addLog($Conn, $SessionIdAkses, $now, "Akses", "Hapus Akses");
+    if ($InputLog === "Success") {
+        echo '<small class="text-success" id="NotifikasiHapusAksesBerhasil">Success</small>';
+    } else {
+        echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan log aktivitas</small>';
     }
 ?>

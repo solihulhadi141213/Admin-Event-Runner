@@ -43,11 +43,12 @@
                     $base64 = validateAndSanitizeInput($Tangkap['base64']);
 
                     // Validasi x-token menggunakan prepared statements
-                    $stmt = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
-                    $stmt->bind_param("s", $xtoken);
-                    $stmt->execute();
-                    $result = $stmt->get_result();
-                    $DataValidasiToken = $result->fetch_assoc();
+                    $stmtToken = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
+                    $stmtToken->bind_param("s", $xtoken);
+                    $stmtToken->execute();
+                    $resultToken = $stmtToken->get_result();
+                    $DataValidasiToken = $resultToken->fetch_assoc();
+                    $stmtToken->close();
 
                     if ($DataValidasiToken) {
                         $datetime_creat = $DataValidasiToken['datetime_creat'];
@@ -58,28 +59,37 @@
                             $id_api_session = $DataValidasiToken['id_api_session'];
                             $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
                             $title_api_key = GetDetailData($Conn, 'setting_api_key', 'id_setting_api_key', $id_setting_api_key, 'title_api_key');
-                            
+
                             // Validasi id_member_login
-                            $stmt = $Conn->prepare("SELECT * FROM member_login WHERE id_member_login = ?");
-                            $stmt->bind_param("s", $id_member_login);
-                            $stmt->execute();
-                            $result = $stmt->get_result();
-                            $DataMember = $result->fetch_assoc();
+                            $stmtMember = $Conn->prepare("SELECT * FROM member_login WHERE id_member_login = ?");
+                            $stmtMember->bind_param("s", $id_member_login);
+                            $stmtMember->execute();
+                            $resultMember = $stmtMember->get_result();
+                            $DataMember = $resultMember->fetch_assoc();
+                            $stmtMember->close();
 
                             if (!empty($DataMember['id_member'])) {
-                                $id_member=$DataMember['id_member'];
-                                $datetime_expired=$DataMember['datetime_expired'];
-                                //Cek Apakah Sessi Login Sudah Berakhir?
-                                if($datetime_expired<$now){
+                                $id_member = $DataMember['id_member'];
+                                $datetime_expired = $DataMember['datetime_expired'];
+                                // Cek Apakah Sessi Login Sudah Berakhir?
+                                if ($datetime_expired < $now) {
                                     $keterangan = "Sessi Login Sudah Berakhir";
-                                }else{
-                                    //Buka Email Di Database
-                                    $email_member=GetDetailData($Conn, 'member', 'id_member', $id_member, 'email');
-                                    $status_member=GetDetailData($Conn, 'member', 'id_member', $id_member, 'status');
-                                    //Cek Apakah Email Sesuai
-                                    if($email_member!==$email){
+                                } else {
+                                    // Ambil email dan status member dalam 1 query (menggantikan 2x GetDetailData)
+                                    $stmtInfo = $Conn->prepare("SELECT email, status FROM member WHERE id_member = ?");
+                                    $stmtInfo->bind_param("s", $id_member);
+                                    $stmtInfo->execute();
+                                    $resultInfo = $stmtInfo->get_result();
+                                    $memberInfo = $resultInfo->fetch_assoc();
+                                    $stmtInfo->close();
+
+                                    $email_member = $memberInfo['email'] ?? '';
+                                    $status_member = $memberInfo['status'] ?? '';
+
+                                    // Cek Apakah Email Sesuai
+                                    if ($email_member !== $email) {
                                         $keterangan = "Email dengan ID Login Tidak Sesuai";
-                                    }else{
+                                    } else {
                                         if ($status_member !== "Active") {
                                             $keterangan = "Member Belum Melakukan Validasi Email";
                                         } else {
@@ -87,55 +97,49 @@
                                             if ($decoded_image === false) {
                                                 $keterangan = "Base 64 Image Tidak Valid";
                                             } else {
-                                                //Validasi Size
-                                                $max_size=5 * 1024 * 1024;
+                                                // Validasi Size
+                                                $max_size = 5 * 1024 * 1024;
                                                 if (strlen($decoded_image) > $max_size) {
                                                     $keterangan = "File Terlalu Besar (Maksimal 5 Mb)";
-                                                }else{
-                                                    //Vaidasi Tipe
-                                                    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-                                                    $mime_type = finfo_buffer($finfo, $decoded_image);
-                                                    finfo_close($finfo);
+                                                } else {
+                                                    // Validasi Tipe (PHP 8.5 compatible — OOP finfo)
+                                                    $finfo = new finfo(FILEINFO_MIME_TYPE);
+                                                    $mime_type = $finfo->buffer($decoded_image);
+                                                    // Tidak perlu close — PHP 8.5 otomatis membersihkan objek finfo
 
-                                                    if ($mime_type !== 'image/jpeg' && $mime_type !== 'image/jpg' && $mime_type !== 'image/png' && $mime_type !== 'image/gif') {
+                                                    // Whitelist MIME type dan mapping extension
+                                                    $allowedMimes = [
+                                                        'image/jpeg' => '.jpeg',
+                                                        'image/jpg'  => '.jpg',
+                                                        'image/png'  => '.png',
+                                                        'image/gif'  => '.gif',
+                                                    ];
+
+                                                    if (!isset($allowedMimes[$mime_type])) {
                                                         $keterangan = "Tipe File Tidak Valid (Hanya Boleh JPG, JPEG, GIF dan PNG)";
-                                                    }else{
-                                                        if($mime_type=='image/jpeg'){
-                                                            $extension=".jpeg";
-                                                        }else{
-                                                            if($mime_type=='image/jpg'){
-                                                                $extension=".jpg";
-                                                            }else{
-                                                                if($mime_type=='image/png'){
-                                                                    $extension=".png";
-                                                                }else{
-                                                                    if($mime_type=='image/gif'){
-                                                                        $extension=".gif";
-                                                                    }else{
-                                                                        $extension=".jpeg";
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                        $newFileName = bin2hex(random_bytes(16)) . ''.$extension.'';
+                                                    } else {
+                                                        $extension = $allowedMimes[$mime_type];
+                                                        $newFileName = bin2hex(random_bytes(16)) . $extension;
                                                         $uploadDir = '../../assets/img/Member/';
                                                         $uploadPath = $uploadDir . $newFileName;
 
                                                         if (file_put_contents($uploadPath, $decoded_image)) {
                                                             // Hapus foto lama jika ada
                                                             if (!empty($DataMember['foto'])) {
-                                                                unlink($uploadDir . $DataMember['foto']);
+                                                                $oldFilePath = $uploadDir . $DataMember['foto'];
+                                                                if (file_exists($oldFilePath)) {
+                                                                    unlink($oldFilePath);
+                                                                }
                                                             }
 
                                                             // Update Data Foto Member
-                                                            $updateQuery = "UPDATE member SET foto = ? WHERE id_member = ?";
-                                                            $stmtUpdate = $Conn->prepare($updateQuery);
+                                                            $stmtUpdate = $Conn->prepare("UPDATE member SET foto = ? WHERE id_member = ?");
                                                             $stmtUpdate->bind_param('ss', $newFileName, $id_member);
                                                             if ($stmtUpdate->execute()) {
                                                                 $metadata = [
                                                                     "foto" => $newFileName
                                                                 ];
-                                                                //menyimpan Log
+                                                                // Menyimpan Log
                                                                 $SimpanLog = insertLogApi($Conn, $id_setting_api_key, $title_api_key, $service_name, 200, "success", $now);
                                                                 if ($SimpanLog !== "Success") {
                                                                     $keterangan = "Gagal Menyimpan Log Service";
@@ -147,6 +151,7 @@
                                                             } else {
                                                                 $keterangan = "Terjadi kesalahan saat menyimpan ke database";
                                                             }
+                                                            $stmtUpdate->close();
                                                         } else {
                                                             $keterangan = "Terjadi kesalahan saat upload file";
                                                         }
@@ -165,8 +170,6 @@
                     } else {
                         $keterangan = "X-Token Yang Digunakan Tidak Valid";
                     }
-                    
-                    $stmt->close();
                 }
             }
         } catch (Exception $e) {

@@ -94,6 +94,7 @@ Berikut ini peta komponen dan fungsinya :
 1. PHP
   - Optimalisasikan Efisiensi baris kode dengan menggunakan helper yang sudah tersedia pada `_Config\GlobalFunction.php`
   - Insert, Update, Delete dan SELECT database mysql harus menggunakan prepared statment. Apabila ada yang masih menggunakan cara lama maka bantu saya memperbaikinya.
+  - Gunakan penulisan kode PHP yang kompatibel dengan versi PHP yang digunakan.
 2. MYSQL
   - Periksa pada fitur yang sedang diubah atau dibuat mengenai potensi SQL injection.
   - Optimalisasi query yang digunakan.
@@ -116,6 +117,7 @@ Berikut ini peta komponen dan fungsinya :
 5. Card
   - Jangan gunakan card di dalam card
   - Jangan gunakan card di dalam modal 
+6. Jika menemukan penggunaan `<code></code>`untuk menampilkan data maka ubah menjadi `<small class="text-muted"></small>`
 
 ## Modal
 Routing modal pada `_Partial\Modal.php` berfungsi agar setiap halaman memiliki konteks modalnya masing-masing. Hal ini dilakukan dengan tujuan efisiensi dan kecepatan halaman yang lebih optimal. Berikut aturan penggunaan modal:

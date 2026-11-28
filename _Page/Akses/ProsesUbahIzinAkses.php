@@ -1,78 +1,68 @@
 <?php
-    //Koneksi
+    // Koneksi
     include "../../_Config/Connection.php";
     include "../../_Config/GlobalFunction.php";
     include "../../_Config/Session.php";
-    //Time Zone
     date_default_timezone_set('Asia/Jakarta');
-    //Time Now Tmp
-    $now=date('Y-m-d H:i:s');
-    //Validasi Ijin Akses
-    if(empty($SessionIdAkses)){
+    $now = date('Y-m-d H:i:s');
+
+    if (empty($SessionIdAkses)) {
         echo '<small class="text-danger">Sesi Akses Sudah Berakhir, Silahkan Login Ulang!</small>';
-    }else{
-        if(empty($_POST['id_akses'])){
-            echo '<code class="text-danger">ID Akses Tidak Boleh Kosong!</code>';
-        }else{
-            if(empty($_POST['rules'])){
-                echo '<code class="text-danger">Ijin Akses Tidak Boleh Kosong! Setidaknya yang bersangkutan memiliki 1 fitur yang bisa diakses.</code>';
-            }else{
-                $id_akses=$_POST['id_akses'];
-                $rules=$_POST['rules'];
-                //Bersihkan Variabel
-                $id_akses=validateAndSanitizeInput($id_akses);
-                $JumlahFitur=count($rules);
-                if(empty($JumlahFitur)){
-                    echo '<code class="text-danger">Ijin Akses Tidak Boleh Kosong! Setidaknya yang bersangkutan memiliki 1 fitur yang bisa diakses.</code>';
-                }else{
-                    //Hapus Akses lama
-                    $HapusIjinAksesLama = mysqli_query($Conn, "DELETE FROM akses_ijin WHERE id_akses='$id_akses'") or die(mysqli_error($Conn));
-                    if($HapusIjinAksesLama){
-                        //Melakukan Looping Berdasarkan Rules Yang Di Pilih
-                        $JumlahRoleValid =0;
-                        foreach($rules as $id_akses_fitur) {
-                            $KodeFitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'kode');
-                            $NamaFitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'nama');
-                            $KategoriFitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'kategori');
-                            if(!empty($KodeFitur)){
-                                $EntryIjinAkses="INSERT INTO akses_ijin (
-                                    id_akses,
-                                    id_akses_fitur,
-                                    kode,
-                                    nama,
-                                    kategori
-                                ) VALUES (
-                                    '$id_akses',
-                                    '$id_akses_fitur',
-                                    '$KodeFitur',
-                                    '$NamaFitur',
-                                    '$KategoriFitur'
-                                )";
-                                $InputIjinAkses=mysqli_query($Conn, $EntryIjinAkses);
-                                if($InputIjinAkses){
-                                    $JumlahRoleValid=$JumlahRoleValid+1;
-                                }else{
-                                    $JumlahRoleValid=$JumlahRoleValid+0;
-                                }
-                            }
-                        }
-                        if($JumlahRoleValid==$JumlahFitur){
-                            $kategori_log="Akses";
-                            $deskripsi_log="Update Ijin Akses";
-                            $InputLog=addLog($Conn,$SessionIdAkses,$now,$kategori_log,$deskripsi_log);
-                            if($InputLog=="Success"){
-                                echo '<small class="text-success" id="NotifikasiUbahIzinAksesBerhasil">Success</small>';
-                            }else{
-                                echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan log aktivitas</small>';
-                            }
-                        }else{
-                            echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan ijin akses</small>';
-                        }
-                    }else{
-                        echo '<small class="text-danger">Terjadi kesalahan pada saat menghapus ijin akses lama</small>';
-                    }
-                }
-            }
-        }
+        exit;
+    }
+    if (empty($_POST['id_akses'])) {
+        echo '<small class="text-danger">ID Akses Tidak Boleh Kosong!</small>';
+        exit;
+    }
+    if (empty($_POST['rules']) || !is_array($_POST['rules'])) {
+        echo '<small class="text-danger">Ijin Akses Tidak Boleh Kosong! Setidaknya yang bersangkutan memiliki 1 fitur yang bisa diakses.</small>';
+        exit;
+    }
+
+    $id_akses = validateAndSanitizeInput($_POST['id_akses']);
+    $rules = array_values(array_unique(array_map('intval', $_POST['rules'])));
+    $rules = array_filter($rules, static fn($v) => $v > 0);
+
+    if (empty($rules)) {
+        echo '<small class="text-danger">Ijin Akses Tidak Boleh Kosong! Setidaknya yang bersangkutan memiliki 1 fitur yang bisa diakses.</small>';
+        exit;
+    }
+
+    // Hapus izin akses lama menggunakan Prepared Statement
+    $stmtDel = $Conn->prepare("DELETE FROM akses_ijin WHERE id_akses = ?");
+    $stmtDel->bind_param("s", $id_akses);
+    $delOk = $stmtDel->execute();
+    $stmtDel->close();
+
+    if (!$delOk) {
+        echo '<small class="text-danger">Terjadi kesalahan pada saat menghapus ijin akses lama</small>';
+        exit;
+    }
+
+    // Salin detail fitur terpilih langsung dari akses_fitur dalam 1 query INSERT-SELECT
+    $placeholders = implode(',', array_fill(0, count($rules), '?'));
+    $types = 's' . str_repeat('i', count($rules));
+    $params = array_merge([$id_akses], $rules);
+
+    $stmtInsert = $Conn->prepare(
+        "INSERT INTO akses_ijin (id_akses, id_akses_fitur, kode, nama, kategori)
+         SELECT ?, id_akses_fitur, kode, nama, kategori
+         FROM akses_fitur
+         WHERE id_akses_fitur IN ($placeholders) AND kode IS NOT NULL AND kode != ''"
+    );
+    $stmtInsert->bind_param($types, ...$params);
+    $insertOk = $stmtInsert->execute();
+    $stmtInsert->close();
+
+    if (!$insertOk) {
+        echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan ijin akses</small>';
+        exit;
+    }
+
+    $InputLog = addLog($Conn, $SessionIdAkses, $now, "Akses", "Update Ijin Akses");
+    if ($InputLog === "Success") {
+        echo '<small class="text-success" id="NotifikasiUbahIzinAksesBerhasil">Success</small>';
+    } else {
+        echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan log aktivitas</small>';
     }
 ?>
