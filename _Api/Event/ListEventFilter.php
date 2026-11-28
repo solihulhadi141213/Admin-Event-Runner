@@ -13,7 +13,7 @@ date_default_timezone_set('Asia/Jakarta');
 $now          = date('Y-m-d H:i:s');
 $service_name = 'List Event';
 
-$code       = 201;               // default HTTP‑like code
+$code       = 201;
 $keterangan = 'Terjadi kesalahan';
 $metadata   = [];
 
@@ -34,13 +34,19 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
             $xtoken = validateAndSanitizeInput($headers['x-token']);
 
             // ------------------------------------------------
-            // 3. Verify token against database (prepared stmt)
+            // 3. Verify token & fetch title_api_key inline
             // ------------------------------------------------
-            $stmt = $Conn->prepare('SELECT * FROM api_session WHERE xtoken = ?');
+            $stmt = $Conn->prepare(
+                'SELECT a.id_api_session, a.id_setting_api_key, a.datetime_creat, a.datetime_expired, s.title_api_key
+                 FROM api_session a
+                 LEFT JOIN setting_api_key s ON a.id_setting_api_key = s.id_setting_api_key
+                 WHERE a.xtoken = ?
+                 LIMIT 1'
+            );
             $stmt->bind_param('s', $xtoken);
             $stmt->execute();
-            $result            = $stmt->get_result();
-            $DataValidasiToken = $result->fetch_assoc();
+            $DataValidasiToken = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
 
             if ($DataValidasiToken) {
                 $datetime_creat   = $DataValidasiToken['datetime_creat'];
@@ -60,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
                     $offset = ($page - 1) * $limit;
 
                     $short_by = strtoupper($_GET['short_by'] ?? 'DESC');
-                    if (!in_array($short_by, ['ASC', 'DESC'])) {
+                    if (!in_array($short_by, ['ASC', 'DESC'], true)) {
                         $short_by = 'DESC';
                     }
 
@@ -72,36 +78,33 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
                         'nama_event',
                     ];
                     $order_by = $_GET['order_by'] ?? 'tanggal_mulai';
-                    if (!in_array($order_by, $allowedOrderBy)) {
+                    if (!in_array($order_by, $allowedOrderBy, true)) {
                         $order_by = 'tanggal_mulai';
                     }
 
                     $keyword    = $_GET['keyword'] ?? null;
                     $keyword_by = $_GET['keyword_by'] ?? null;
-                    $allowedKeywordBy = $allowedOrderBy; // same whitelist
-                    if ($keyword_by && !in_array($keyword_by, $allowedKeywordBy)) {
+                    if ($keyword_by && !in_array($keyword_by, $allowedOrderBy, true)) {
                         $keyword_by = null;
                     }
 
                     // ------------------------------------------------
-                    // 6. Build base query (no mandatory date filter)
+                    // 6. Build base filter clause
                     // ------------------------------------------------
-                    $query      = 'SELECT * FROM event';
-                    $params     = [];
-                    $paramTypes = '';
+                    $whereClause = '';
+                    $params      = [];
+                    $paramTypes  = '';
 
                     if ($keyword) {
                         $keywordParam = "%{$keyword}%";
                         if ($keyword_by) {
-                            // Single column search – start WHERE clause
-                            $query .= " WHERE $keyword_by LIKE ?";
+                            $whereClause = " WHERE $keyword_by LIKE ?";
                             $params[]    = $keywordParam;
                             $paramTypes .= 's';
                         } else {
-                            // Search all allowed columns – grouped ORs
-                            $searchCols = implode(' LIKE ? OR ', $allowedKeywordBy) . ' LIKE ?';
-                            $query .= " WHERE ($searchCols)";
-                            foreach ($allowedKeywordBy as $_) {
+                            $searchCols  = implode(' LIKE ? OR ', $allowedOrderBy) . ' LIKE ?';
+                            $whereClause = " WHERE ($searchCols)";
+                            foreach ($allowedOrderBy as $_) {
                                 $params[]    = $keywordParam;
                                 $paramTypes .= 's';
                             }
@@ -109,74 +112,55 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
                     }
 
                     // ------------------------------------------------
-                    // 6b. Count total rows for pagination (same filters)
+                    // 6b. Count total rows for pagination
                     // ------------------------------------------------
-                    $countQuery = preg_replace('/^SELECT \* FROM/', 'SELECT COUNT(*) as total FROM', $query);
+                    $countQuery = "SELECT COUNT(*) AS total FROM event{$whereClause}";
                     $CountStmt  = $Conn->prepare($countQuery);
                     if (!empty($paramTypes)) {
-                        $bindCount = array_merge([$paramTypes], $params);
-                        $refCount  = [];
-                        foreach ($bindCount as $i => $v) {
-                            $refCount[$i] = &$bindCount[$i];
-                        }
-                        call_user_func_array([$CountStmt, 'bind_param'], $refCount);
+                        $CountStmt->bind_param($paramTypes, ...$params);
                     }
                     $CountStmt->execute();
-                    $resCount  = $CountStmt->get_result();
-                    $rowCount  = $resCount->fetch_assoc();
-                    $totalData = $rowCount['total'] ?? 0;
+                    $rowCount   = $CountStmt->get_result()->fetch_assoc();
+                    $CountStmt->close();
+
+                    $totalData  = (int)($rowCount['total'] ?? 0);
                     $totalPages = $limit > 0 ? (int)ceil($totalData / $limit) : 0;
 
                     // ------------------------------------------------
-                    // Append ordering and pagination to main query
+                    // 7. Fetch paginated data
                     // ------------------------------------------------
-                    $query .= " ORDER BY $order_by $short_by LIMIT $limit OFFSET $offset";
+                    $dataQuery  = "SELECT id_event, tanggal_mulai, tanggal_selesai, mulai_pendaftaran, selesai_pendaftaran, nama_event, poster FROM event{$whereClause} ORDER BY $order_by $short_by LIMIT ? OFFSET ?";
+                    $dataParams = $params;
+                    $dataParams[] = $limit;
+                    $dataParams[] = $offset;
+                    $dataTypes  = $paramTypes . 'ii';
 
-                    // ------------------------------------------------
-                    // Prepare statement and bind parameters (if any)
-                    // ------------------------------------------------
-                    $QryEvent = $Conn->prepare($query);
-                    if (!empty($paramTypes)) {
-                        $bindParams = array_merge([$paramTypes], $params);
-                        $ref        = [];
-                        foreach ($bindParams as $i => $value) {
-                            $ref[$i] = &$bindParams[$i];
-                        }
-                        call_user_func_array([$QryEvent, 'bind_param'], $ref);
-                    }
+                    $QryEvent = $Conn->prepare($dataQuery);
+                    $QryEvent->bind_param($dataTypes, ...$dataParams);
                     $QryEvent->execute();
                     $resultEvent = $QryEvent->get_result();
 
-                    // ------------------------------------------------
-                    // 7. Fetch data (include poster URL)
-                    // ------------------------------------------------
                     while ($DataEvent = $resultEvent->fetch_assoc()) {
-                        $poster_event      = $DataEvent['poster'] ?? null;
-                        $poster_event_url  = $poster_event ? "$base_url/assets/img/Poster/{$poster_event}" : null;
+                        $poster_event     = $DataEvent['poster'] ?? null;
+                        $poster_event_url = $poster_event ? "$base_url/assets/img/Poster/{$poster_event}" : null;
 
                         $metadata[] = [
                             'id_event'            => $DataEvent['id_event'] ?? null,
                             'tanggal_mulai'       => $DataEvent['tanggal_mulai'] ?? null,
                             'tanggal_selesai'     => $DataEvent['tanggal_selesai'] ?? null,
                             'mulai_pendaftaran'   => $DataEvent['mulai_pendaftaran'] ?? null,
-                            'selesai_pendaftaran'=> $DataEvent['selesai_pendaftaran'] ?? null,
+                            'selesai_pendaftaran' => $DataEvent['selesai_pendaftaran'] ?? null,
                             'nama_event'          => $DataEvent['nama_event'] ?? null,
                             'poster_event'        => $poster_event_url,
                         ];
                     }
+                    $QryEvent->close();
 
                     // ------------------------------------------------
                     // 8. Log API call and finalise response status
                     // ------------------------------------------------
-                    $id_api_session    = $DataValidasiToken['id_api_session'];
                     $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
-                    $title_api_key      = GetDetailData(
-                        $Conn,
-                        'setting_api_key',
-                        'id_setting_api_key',
-                        $id_setting_api_key,
-                        'title_api_key'
-                    );
+                    $title_api_key      = $DataValidasiToken['title_api_key'] ?? '';
 
                     $SimpanLog = insertLogApi(
                         $Conn,
@@ -200,7 +184,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
             } else {
                 $keterangan = 'X-Token Yang Digunakan Tidak Valid';
             }
-            $stmt->close();
         }
     } catch (Exception $e) {
         $keterangan = 'Terjadi kesalahan sistem: ' . $e->getMessage();
@@ -212,12 +195,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 // Prepare final JSON response (includes pagination info)
 // ------------------------------------------------------------
 $response = [
-    'message'      => $keterangan,
-    'code'         => $code,
-    'page'         => $page ?? 1,
-    'limit'        => $limit ?? 10,
-    'total_data'   => $totalData ?? 0,
-    'total_pages'  => $totalPages ?? 0,
+    'message'     => $keterangan,
+    'code'        => $code,
+    'page'        => $page ?? 1,
+    'limit'       => $limit ?? 10,
+    'total_data'  => $totalData ?? 0,
+    'total_pages' => $totalPages ?? 0,
 ];
 
 $Array = [

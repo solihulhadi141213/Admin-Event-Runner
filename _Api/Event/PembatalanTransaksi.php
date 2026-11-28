@@ -20,13 +20,11 @@
         try {
             $headers = getallheaders();
 
-            // Validasi x-token
             if (empty($headers['x-token'])) {
                 $keterangan = "x-token Tidak Boleh Kosong";
             } else {
                 $xtoken = validateAndSanitizeInput($headers['x-token']);
 
-                // Ambil body (json)
                 $raw = file_get_contents('php://input');
                 $Tangkap = json_decode($raw, true);
 
@@ -38,12 +36,17 @@
                     $id_member_login = validateAndSanitizeInput($Tangkap['id_member_login']);
                     $kode_transaksi = validateAndSanitizeInput($Tangkap['kode_transaksi']);
 
-                    // Validasi token
-                    $stmt = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
+                    // Validasi token + ambil title_api_key inline
+                    $stmt = $Conn->prepare(
+                        "SELECT a.id_setting_api_key, a.datetime_creat, a.datetime_expired, s.title_api_key
+                         FROM api_session a
+                         LEFT JOIN setting_api_key s ON a.id_setting_api_key = s.id_setting_api_key
+                         WHERE a.xtoken = ?
+                         LIMIT 1"
+                    );
                     $stmt->bind_param("s", $xtoken);
                     $stmt->execute();
-                    $result = $stmt->get_result();
-                    $DataValidasiToken = $result->fetch_assoc();
+                    $DataValidasiToken = $stmt->get_result()->fetch_assoc();
                     $stmt->close();
 
                     if ($DataValidasiToken) {
@@ -52,15 +55,14 @@
 
                         if ($now >= $datetime_creat && $now <= $datetime_expired) {
                             $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
-                            $title_api_key = GetDetailData($Conn, 'setting_api_key', 'id_setting_api_key', $id_setting_api_key, 'title_api_key');
+                            $title_api_key = $DataValidasiToken['title_api_key'] ?? '';
 
                             // Validasi member_login
-                            $stmt = $Conn->prepare("SELECT * FROM member_login WHERE id_member_login = ?");
-                            $stmt->bind_param("s", $id_member_login);
-                            $stmt->execute();
-                            $result = $stmt->get_result();
-                            $DataMember = $result->fetch_assoc();
-                            $stmt->close();
+                            $stmtLogin = $Conn->prepare("SELECT id_member FROM member_login WHERE id_member_login = ? LIMIT 1");
+                            $stmtLogin->bind_param("s", $id_member_login);
+                            $stmtLogin->execute();
+                            $DataMember = $stmtLogin->get_result()->fetch_assoc();
+                            $stmtLogin->close();
 
                             if (empty($DataMember['id_member'])) {
                                 $keterangan = "Sesi Login Tidak Ditemukan";
@@ -68,24 +70,25 @@
                                 $id_member = $DataMember['id_member'];
 
                                 // Hapus transaksi
-                                $stmt = $Conn->prepare("DELETE FROM transaksi WHERE kode_transaksi = ?");
-                                $stmt->bind_param("s", $kode_transaksi);
-                                if ($stmt->execute()) {
-                                    $stmt->close();
+                                $stmtDel = $Conn->prepare("DELETE FROM transaksi WHERE kode_transaksi = ?");
+                                $stmtDel->bind_param("s", $kode_transaksi);
+                                $delOk = $stmtDel->execute();
+                                $stmtDel->close();
 
+                                if ($delOk) {
                                     // Kosongkan kode_transaksi di event_peserta
                                     $kode_transaksi_baru = "";
-                                    $stmt = $Conn->prepare("UPDATE event_peserta SET kode_transaksi = ? WHERE kode_transaksi = ?");
-                                    $stmt->bind_param("ss", $kode_transaksi_baru, $kode_transaksi);
-                                    if ($stmt->execute()) {
-                                        $stmt->close();
+                                    $stmtUpd = $Conn->prepare("UPDATE event_peserta SET kode_transaksi = ? WHERE kode_transaksi = ?");
+                                    $stmtUpd->bind_param("ss", $kode_transaksi_baru, $kode_transaksi);
+                                    $updOk = $stmtUpd->execute();
+                                    $stmtUpd->close();
 
+                                    if ($updOk) {
                                         $metadata = [
                                             "id_member_login" => $id_member_login,
                                             "id_member" => $id_member
                                         ];
 
-                                        // Simpan log API
                                         $SimpanLog = insertLogApi($Conn, $id_setting_api_key, $title_api_key, $service_name, 200, "success", $now);
                                         if ($SimpanLog !== "Success") {
                                             $keterangan = "Gagal Menyimpan Log Service";

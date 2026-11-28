@@ -66,16 +66,29 @@ Project ini adalah kode warisan yang menggunakan struktur lama (PHP versi 7), ku
 4. Komponen Halaman
 Halaman utama `index.php` disusun berdasarkan beberapa komponen terpisah (modular) untuk mempermudah sistem menangani tampilan secara dinamis. 
 Berikut ini peta komponen dan fungsinya :
-  - `_Partial\Copyright.php`  : Berfungsi menampilkan informasi copyright.
-  - `_Partial\Footer.php`     : Berfungsi menyimpan  pemanggilan pustaka dan dependensi javascript.
-  - `_Partial\Header.php`     : Berfungsi menyatakan metatag halaman, menyimpan dan routing pemanggilan pustaka dan dependensi javascript dan css.
-  - `_Partial\Modal.php`      : Routing komponen modal berdasarkan halaman (Oage).
-  - `_Partial\RoutingJs.php`  : Melakukan routing file javascript yang digunakan pada masing-masing fitur halaman.
-  - `_Partial\RoutingPage.php`: Melakukan routing halaman php yang digunakan pada masing-masing fitur halaman.
+  - `_Partial\Copyright.php`            : Berfungsi menampilkan informasi copyright.
+  - `_Partial\DashboardLogo.php`        : Berfungsi menampilkan logo kiri atas.
+  - `_Partial\DashboardSearch.php`      : Berfungsi menampilkan form pencarian bantuan di kiri atas.
+  - `_Partial\FooterJs.php`             : Berfungsi menyimpan  pemanggilan pustaka dan dependensi javascript.
+  - `_Partial\Head.php`                 : Berfungsi menyatakan metatag halaman,   menyimpan dan routing pemanggilan pustaka dan dependensi javascript dan css.
+  - `_Partial\IconSearch.php`           : Berfungsi menampilkan icon search pada tampilan mobile.
+  - `_Partial\Modal.php`                : Melakukan routing include modal berdasarkan `$_GET['Page']`.
+  - `_Partial\NotificationList.php`     : Menampilkan daftar pemberitahuan event, peserta baru, pembelian menunggu.
+  - `_Partial\NotificationListPesan.php`: Menampilkan pemberitahuan testimoni menunggu moderasi admin.
+  - `_Partial\Notifikasi.php`: Pembungkus Jumlah notifikasi dan list dropdown notifikasi.
+  - `_Partial\NotifikasiPesan.php`: Pembungkus Jumlah notifikasi dan list dropdown notifikasi pesan.
+  - `_Partial\PageTitle.php`: Routing title halaman berdasarkan `$_GET['Page']`.
+  - `_Partial\Profile.php` : Menampilkan dropdown profile di pojok kanan atas.
+  - `_Partial\ReloadBelNotification.php` : Menghitung jumlah notifikasi yang akan ditampilkan pada icon atas kanan.
+  - `_Partial\ReloadBelNotificationPesan.php` : Menghitung jumlah notifikasi pesan
+  - `_Partial\RoutingJs.php` : Melkakukan routing file JS yang relevan dengan `$_GET['Page']`.
+  - `_Partial\RoutingPage.php` : Melkakukan routing file PHP yang relevan dengan `$_GET['Page']`.
+  - `_Partial\RoutingSwal.php` : Melkakukan routing bagaimana swal ditampilkan
+  - `_Partial\Universal.js` : Handle data list yang ditampilkan pada notifikasi
 
 ## Pengaturan Metadata
-1. Terapkan Praktik Baik Optimalisasi Pencarian (SEO)
-2. Dapat digunakan oleh browser apapun.
+1. Aplikasi Admin ini tidak boleh dapat di crawl mesin pencari
+2. Dapat digunakan oleh browser apapun, Kompatibel pada browser apapun.
 
 ## Gaya Penulisan Script
 1. PHP
@@ -103,10 +116,6 @@ Berikut ini peta komponen dan fungsinya :
 5. Card
   - Jangan gunakan card di dalam card
   - Jangan gunakan card di dalam modal 
-6. accordion
-  - accordion-body harus memiliki ukuran text lebih kecil dari accordion-header.
-  - Warna accordion-body berbeda dan pada background putih, warnanya lebih cerah dari pada accordion-header.
-  - Agar tidak membingungkan user, warna accordion-body dan accordion-header harus berbeda dengan menerapkan praktik baik UI/UX
 
 ## Modal
 Routing modal pada `_Partial\Modal.php` berfungsi agar setiap halaman memiliki konteks modalnya masing-masing. Hal ini dilakukan dengan tujuan efisiensi dan kecepatan halaman yang lebih optimal. Berikut aturan penggunaan modal:
@@ -118,7 +127,7 @@ Setiap kunjungan pada halaman ini dicatat pada `_Config\SendLogViewer.php`
 
 ## Hal Yang Diperbolehkan
 - Bertanya
-- Menghentikan proses jika ada hal yang bertentangan
+- Menghentikan proses jika ada hal yang bertentangan.
 - Menulis Dokumentasi di `README.md`
 - Menawarkan Solusi
 - Memberikan petunjuk cara download dependensi, menerapkan font dan pengaturan yang diperlukan diluiar kewenangan anda. 

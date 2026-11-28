@@ -3,10 +3,12 @@
     include "../../_Config/Connection.php";
     include "../../_Config/GlobalFunction.php";
     include "../../_Config/SettingGeneral.php";
+
     // Time Zone
     date_default_timezone_set("Asia/Jakarta");
     $now = date('Y-m-d H:i:s');
     $service_name = "Riwayat Pendaftaran";
+
     // Setting default response
     $code = 201;
     $keterangan = "Terjadi kesalahan";
@@ -17,130 +19,136 @@
         $keterangan = "Metode Pengiriman Data Hanya Boleh Menggunakan POST";
     } else {
         try {
-            // Tangkap Header
             $headers = getallheaders();
 
-            // Validasi x-token tidak boleh kosong
             if (!isset($headers['x-token'])) {
                 $keterangan = "x-token Tidak Boleh Kosong";
             } else {
-                // Tangkap data dan decode
                 $raw = file_get_contents('php://input');
                 $Tangkap = json_decode($raw, true);
 
-                // Validasi kelengkapan data tidak boleh kosong
                 if (!isset($Tangkap['email'])) {
                     $keterangan = "Email Tidak Boleh Kosong";
-                } else if (!isset($Tangkap['id_member_login'])) {
+                } elseif (!isset($Tangkap['id_member_login'])) {
                     $keterangan = "ID Login Tidak Boleh Kosong";
                 } else {
-                    // Buat Variabel
                     $xtoken = validateAndSanitizeInput($headers['x-token']);
                     $email = validateAndSanitizeInput($Tangkap['email']);
                     $id_member_login = validateAndSanitizeInput($Tangkap['id_member_login']);
-                        
-                    // Validasi x-token menggunakan prepared statements
-                    $stmt = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
+
+                    // Validasi x-token dan ambil title_api_key inline
+                    $stmt = $Conn->prepare(
+                        "SELECT a.id_api_session, a.id_setting_api_key, a.datetime_creat, a.datetime_expired, s.title_api_key
+                         FROM api_session a
+                         LEFT JOIN setting_api_key s ON a.id_setting_api_key = s.id_setting_api_key
+                         WHERE a.xtoken = ?
+                         LIMIT 1"
+                    );
                     $stmt->bind_param("s", $xtoken);
                     $stmt->execute();
-                    $result = $stmt->get_result();
-                    $DataValidasiToken = $result->fetch_assoc();
+                    $DataValidasiToken = $stmt->get_result()->fetch_assoc();
+                    $stmt->close();
 
                     if ($DataValidasiToken) {
                         $datetime_creat = $DataValidasiToken['datetime_creat'];
                         $datetime_expired = $DataValidasiToken['datetime_expired'];
 
-                        // Cek Token Apakah Masih Berlaku
                         if ($now >= $datetime_creat && $now <= $datetime_expired) {
-                            $id_api_session = $DataValidasiToken['id_api_session'];
                             $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
-                            $title_api_key = GetDetailData($Conn, 'setting_api_key', 'id_setting_api_key', $id_setting_api_key, 'title_api_key');
-                            
-                            // Validasi Email dan Password
-                            $stmt = $Conn->prepare("SELECT * FROM member_login WHERE id_member_login = ?");
-                            $stmt->bind_param("s", $id_member_login);
-                            $stmt->execute();
-                            $result = $stmt->get_result();
-                            $DataMember = $result->fetch_assoc();
+                            $title_api_key = $DataValidasiToken['title_api_key'] ?? '';
+
+                            // Validasi member_login + email member inline
+                            $stmtLogin = $Conn->prepare(
+                                "SELECT ml.id_member, ml.datetime_expired, m.email AS email_member
+                                 FROM member_login ml
+                                 LEFT JOIN member m ON ml.id_member = m.id_member
+                                 WHERE ml.id_member_login = ?
+                                 LIMIT 1"
+                            );
+                            $stmtLogin->bind_param("s", $id_member_login);
+                            $stmtLogin->execute();
+                            $DataMember = $stmtLogin->get_result()->fetch_assoc();
+                            $stmtLogin->close();
 
                             if (!empty($DataMember['id_member'])) {
-                                $id_member=$DataMember['id_member'];
-                                $datetime_expired=$DataMember['datetime_expired'];
-                                    //Cek Apakah Sessi Login Sudah Berakhir?
-                                if($datetime_expired<$now){
+                                $id_member = $DataMember['id_member'];
+                                $datetime_expired = $DataMember['datetime_expired'];
+
+                                if ($datetime_expired < $now) {
                                     $keterangan = "Sessi Login Sudah Berakhir";
-                                }else{
-                                    //Buka Email Di Database
-                                    $email_member=GetDetailData($Conn, 'member', 'id_member', $id_member, 'email');
-                                    //Cek Apakah Email Sesuai
-                                    if($email_member!==$email){
+                                } else {
+                                    $email_member = $DataMember['email_member'] ?? '';
+                                    if ($email_member !== $email) {
                                         $keterangan = "Email dengan ID Login Tidak Sesuai ($email_member | $email)";
-                                    }else{
-                                        $nama=GetDetailData($Conn, 'member', 'id_member', $id_member, 'nama');
-                                        //Apakah Yang Bersangkutan Punya Riwayat Event?
-                                        $ValidasiRiwayatEvent = mysqli_num_rows(mysqli_query($Conn, "SELECT id_event_peserta FROM event_peserta WHERE id_member='$id_member'"));
-                                        if(empty($ValidasiRiwayatEvent)){
+                                    } else {
+                                        // Ambil riwayat pendaftaran + detail event + detail kategori dalam 1 query JOIN (menghindari N+1)
+                                        $QryEvent = $Conn->prepare(
+                                            "SELECT
+                                                ep.id_event_peserta,
+                                                ep.id_event,
+                                                ep.id_event_kategori,
+                                                ep.nama,
+                                                ep.email,
+                                                ep.datetime,
+                                                ep.status,
+                                                e.tanggal_mulai,
+                                                e.tanggal_selesai,
+                                                e.mulai_pendaftaran,
+                                                e.selesai_pendaftaran,
+                                                e.nama_event,
+                                                e.keterangan AS keterangan_event,
+                                                ek.kategori AS nama_kategori,
+                                                ek.deskripsi AS deskripsi_kategori,
+                                                ek.biaya_pendaftaran AS biaya_pendaftaran_kategori
+                                             FROM event_peserta ep
+                                             LEFT JOIN event e ON ep.id_event = e.id_event
+                                             LEFT JOIN event_kategori ek ON ep.id_event_kategori = ek.id_event_kategori
+                                             WHERE ep.id_member = ?
+                                             ORDER BY ep.datetime DESC"
+                                        );
+                                        $QryEvent->bind_param("s", $id_member);
+                                        $QryEvent->execute();
+                                        $resultEvent = $QryEvent->get_result();
+
+                                        while ($DataEvent = $resultEvent->fetch_assoc()) {
+                                            $event = [
+                                                "id_event" => $DataEvent['id_event'],
+                                                "tanggal_mulai" => $DataEvent['tanggal_mulai'] ?? '',
+                                                "tanggal_selesai" => $DataEvent['tanggal_selesai'] ?? '',
+                                                "mulai_pendaftaran" => $DataEvent['mulai_pendaftaran'] ?? '',
+                                                "selesai_pendaftaran" => $DataEvent['selesai_pendaftaran'] ?? '',
+                                                "nama_event" => $DataEvent['nama_event'] ?? '',
+                                                "keterangan" => $DataEvent['keterangan_event'] ?? ''
+                                            ];
+                                            $kategori = [
+                                                "id_event_kategori" => $DataEvent['id_event_kategori'],
+                                                "kategori" => $DataEvent['nama_kategori'] ?? '',
+                                                "deskripsi" => $DataEvent['deskripsi_kategori'] ?? '',
+                                                "biaya_pendaftaran" => $DataEvent['biaya_pendaftaran_kategori'] ?? ''
+                                            ];
+                                            $metadata[] = [
+                                                "id_event_peserta" => $DataEvent['id_event_peserta'],
+                                                "event" => $event,
+                                                "kategori" => $kategori,
+                                                "nama" => $DataEvent['nama'],
+                                                "email" => $DataEvent['email'],
+                                                "datetime" => $DataEvent['datetime'],
+                                                "status" => $DataEvent['status']
+                                            ];
+                                        }
+                                        $QryEvent->close();
+
+                                        if (empty($metadata)) {
                                             $keterangan = "Anda Belum Memiliki Riwayat Ikut Serta Dalam Event Apapun";
-                                        }else{
-                                            // Persiapkan Query untuk Mengambil Data Event
-                                            $QryEvent = $Conn->prepare("SELECT * FROM event_peserta WHERE id_member = ? ORDER BY datetime DESC");
-                                            $QryEvent->bind_param("s", $id_member);
-                                            $QryEvent->execute();
-                                            $resultEvent = $QryEvent->get_result();
-                                            
-                                            while ($DataEvent = $resultEvent->fetch_assoc()) {
-                                                $id_event_peserta=$DataEvent['id_event_peserta'];
-                                                $id_event=$DataEvent['id_event'];
-                                                $id_event_kategori=$DataEvent['id_event_kategori'];
-                                                $nama=$DataEvent['nama'];
-                                                $email=$DataEvent['email'];
-                                                $biaya_pendaftaran=$DataEvent['biaya_pendaftaran'];
-                                                $datetime=$DataEvent['datetime'];
-                                                $status=$DataEvent['status'];
-                                                //Buka Data Event
-                                                $tanggal_mulai=GetDetailData($Conn,'event','id_event',$id_event,'tanggal_mulai');
-                                                $tanggal_selesai=GetDetailData($Conn,'event','id_event',$id_event,'tanggal_selesai');
-                                                $mulai_pendaftaran=GetDetailData($Conn,'event','id_event',$id_event,'mulai_pendaftaran');
-                                                $selesai_pendaftaran=GetDetailData($Conn,'event','id_event',$id_event,'selesai_pendaftaran');
-                                                $nama_event=GetDetailData($Conn,'event','id_event',$id_event,'nama_event');
-                                                $keterangan=GetDetailData($Conn,'event','id_event',$id_event,'keterangan');
-                                                //Buka Data Kategori
-                                                $kategori=GetDetailData($Conn,'event_kategori','id_event_kategori',$id_event_kategori,'kategori');
-                                                $deskripsi=GetDetailData($Conn,'event_kategori','id_event_kategori',$id_event_kategori,'deskripsi');
-                                                $biaya_pendaftaran=GetDetailData($Conn,'event_kategori','id_event_kategori',$id_event_kategori,'biaya_pendaftaran');
-                                                $event= [
-                                                    "id_event" => $id_event,
-                                                    "tanggal_mulai" => $tanggal_mulai,
-                                                    "tanggal_selesai" => $tanggal_selesai,
-                                                    "mulai_pendaftaran" => $mulai_pendaftaran,
-                                                    "selesai_pendaftaran" => $selesai_pendaftaran,
-                                                    "nama_event" => $nama_event,
-                                                    "keterangan" => $keterangan
-                                                ];
-                                                $kategori= [
-                                                    "id_event_kategori" => $id_event_kategori,
-                                                    "kategori" => $kategori,
-                                                    "deskripsi" => $deskripsi,
-                                                    "biaya_pendaftaran" => $biaya_pendaftaran
-                                                ];
-                                                $metadata[] = [
-                                                    "id_event_peserta" => $id_event_peserta,
-                                                    "event" => $event,
-                                                    "kategori" => $kategori,
-                                                    "nama" => $nama,
-                                                    "email" => $email,
-                                                    "datetime" => $datetime,
-                                                    "status" => $status
-                                                ];
-                                                //menyimpan Log
-                                                $SimpanLog = insertLogApi($Conn, $id_setting_api_key, $title_api_key, $service_name, 200, "success", $now);
-                                                if ($SimpanLog !== "Success") {
-                                                    $keterangan = "Gagal Menyimpan Log Service";
-                                                    $code = 201;
-                                                } else {
-                                                    $keterangan = "success";
-                                                    $code = 200;
-                                                }
+                                        } else {
+                                            // Simpan log API sekali setelah seluruh data diambil
+                                            $SimpanLog = insertLogApi($Conn, $id_setting_api_key, $title_api_key, $service_name, 200, "success", $now);
+                                            if ($SimpanLog !== "Success") {
+                                                $keterangan = "Gagal Menyimpan Log Service";
+                                                $code = 201;
+                                            } else {
+                                                $keterangan = "success";
+                                                $code = 200;
                                             }
                                         }
                                     }
@@ -154,7 +162,6 @@
                     } else {
                         $keterangan = "X-Token Yang Digunakan Tidak Valid";
                     }
-                    $stmt->close();
                 }
             }
         } catch (Exception $e) {

@@ -3,10 +3,12 @@
     include "../../_Config/Connection.php";
     include "../../_Config/GlobalFunction.php";
     include "../../_Config/SettingGeneral.php";
+
     // Time Zone
     date_default_timezone_set("Asia/Jakarta");
     $now = date('Y-m-d H:i:s');
     $service_name = "Pendafataran Event";
+
     // Setting default response
     $code = 201;
     $keterangan = "Terjadi kesalahan";
@@ -17,215 +19,208 @@
         $keterangan = "Metode Pengiriman Data Hanya Boleh Menggunakan POST";
     } else {
         try {
-            // Tangkap Header
             $headers = getallheaders();
 
-            // Validasi x-token tidak boleh kosong
             if (!isset($headers['x-token'])) {
                 $keterangan = "x-token Tidak Boleh Kosong";
             } else {
-                // Tangkap data dan decode
                 $raw = file_get_contents('php://input');
                 $Tangkap = json_decode($raw, true);
 
-                // Validasi kelengkapan data tidak boleh kosong
                 if (!isset($Tangkap['id_member_login'])) {
                     $keterangan = "ID member Login Tidak Boleh Kosong";
-                } else if (!isset($Tangkap['id_event'])) {
+                } elseif (!isset($Tangkap['id_event'])) {
                     $keterangan = "ID Event Tidak Boleh Kosong";
                 } else {
-                    // Buat Variabel
                     $xtoken = validateAndSanitizeInput($headers['x-token']);
                     $id_member_login = validateAndSanitizeInput($Tangkap['id_member_login']);
                     $id_event = validateAndSanitizeInput($Tangkap['id_event']);
-                        
-                    // Validasi x-token menggunakan prepared statements
-                    $stmt = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
+
+                    // Validasi x-token menggunakan prepared statement
+                    $stmt = $Conn->prepare("SELECT id_api_session, id_setting_api_key, datetime_creat, datetime_expired FROM api_session WHERE xtoken = ? LIMIT 1");
                     $stmt->bind_param("s", $xtoken);
                     $stmt->execute();
-                    $result = $stmt->get_result();
-                    $DataValidasiToken = $result->fetch_assoc();
+                    $DataValidasiToken = $stmt->get_result()->fetch_assoc();
+                    $stmt->close();
 
                     if ($DataValidasiToken) {
                         $datetime_creat = $DataValidasiToken['datetime_creat'];
                         $datetime_expired = $DataValidasiToken['datetime_expired'];
 
-                        // Cek Token Apakah Masih Berlaku
                         if ($now >= $datetime_creat && $now <= $datetime_expired) {
-                            $id_api_session = $DataValidasiToken['id_api_session'];
-                            $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
-                            $title_api_key = GetDetailData($Conn, 'setting_api_key', 'id_setting_api_key', $id_setting_api_key, 'title_api_key');
-                            
-                            // Validasi id_member_login
-                            $stmt = $Conn->prepare("SELECT * FROM member_login WHERE id_member_login = ?");
-                            $stmt->bind_param("s", $id_member_login);
-                            $stmt->execute();
-                            $result = $stmt->get_result();
-                            $DataMember = $result->fetch_assoc();
+                            // Validasi id_member_login + ambil data member inline (menggantikan 3 GetDetailData)
+                            $stmtLogin = $Conn->prepare(
+                                "SELECT ml.id_member, ml.datetime_expired, m.nama, m.kontak, m.email
+                                 FROM member_login ml
+                                 LEFT JOIN member m ON ml.id_member = m.id_member
+                                 WHERE ml.id_member_login = ?
+                                 LIMIT 1"
+                            );
+                            $stmtLogin->bind_param("s", $id_member_login);
+                            $stmtLogin->execute();
+                            $DataMember = $stmtLogin->get_result()->fetch_assoc();
+                            $stmtLogin->close();
+
                             if (!empty($DataMember['id_member'])) {
-                                $id_member=$DataMember['id_member'];
-                                $datetime_expired=$DataMember['datetime_expired'];
-                                //Cek Apakah Sessi Login Sudah Berakhir?
-                                if($datetime_expired<$now){
+                                $id_member = $DataMember['id_member'];
+                                $datetime_expired = $DataMember['datetime_expired'];
+
+                                if ($datetime_expired < $now) {
                                     $keterangan = "Sessi Login Sudah Berakhir";
-                                }else{
-                                    //Validasi id_event
-                                    $ValidasiEvent=GetDetailData($Conn, 'event', 'id_event', $id_event, 'id_event');
-                                    if(empty($ValidasiEvent)){
-                                        $keterangan="ID Event Tidak Valid";
-                                    }else{
+                                } else {
+                                    // Validasi id_event menggunakan prepared statement
+                                    $stmtEvent = $Conn->prepare("SELECT id_event FROM event WHERE id_event = ? LIMIT 1");
+                                    $stmtEvent->bind_param("s", $id_event);
+                                    $stmtEvent->execute();
+                                    $DataEvent = $stmtEvent->get_result()->fetch_assoc();
+                                    $stmtEvent->close();
 
-                                        $kode_transaksi=GenerateToken(36);
-                                        $order_id=GenerateToken('36');
-                                        
-                                        //Buka nama member
-                                        $nama=GetDetailData($Conn,'member','id_member',$id_member,'nama');
-                                        $explode=explode(' ',$nama);
-                                        $first_name=$explode[0];
-                                        $last_name=$explode[1];
-                                        
-                                        //Kontak
-                                        $kontak=GetDetailData($Conn,'member','id_member',$id_member,'kontak');
-                                        $email=GetDetailData($Conn,'member','id_member',$id_member,'email');
-                                        
-                                        //Hitung biaya pendaftaran
-                                        $subtotal=0;
-                                        $query = mysqli_query($Conn, "SELECT*FROM event_peserta WHERE id_event='$id_event' AND id_member='$id_member'");
-                                        while ($data = mysqli_fetch_array($query)) {
-                                            $biaya_pendaftaran= $data['biaya_pendaftaran'];
-                                            $subtotal=$subtotal+$biaya_pendaftaran;
-                                        }
-                                        //Buka Pengaturan Transaksi
-                                        $ppn_pph_pendaftaran=GetDetailData($Conn,'setting_transaksi','kategori ','Pendaftaran','ppn_pph');
-                                        $biaya_layanan_pendaftaran=GetDetailData($Conn,'setting_transaksi','kategori ','Pendaftaran','biaya_layanan');
-                                        $biaya_lainnya_pendaftaran=GetDetailData($Conn,'setting_transaksi','kategori ','Pendaftaran','biaya_lainnya');
-                                        $potongan_lainnya_pendaftaran=GetDetailData($Conn,'setting_transaksi','kategori ','Pendaftaran','potongan_lainnya');
-                                        
-                                        //hitung rp_ppn
-                                        if(empty($ppn_pph_pendaftaran)){
-                                            $rp_ppn=0;
-                                        }else{
-                                            if(!empty($subtotal)){
-                                                $rp_ppn=($ppn_pph_pendaftaran/100)*$subtotal;
-                                                $rp_ppn=round($rp_ppn);
-                                            }else{
-                                                $rp_ppn=0;
-                                            }
-                                        }
+                                    if (empty($DataEvent['id_event'])) {
+                                        $keterangan = "ID Event Tidak Valid";
+                                    } else {
+                                        $kode_transaksi = GenerateToken(36);
 
-                                        // Inisialisasi total dan JSON list
+                                        $nama = (string)($DataMember['nama'] ?? '');
+                                        $explode = explode(' ', trim($nama), 2);
+                                        $first_name = $explode[0] ?? '';
+                                        $last_name = $explode[1] ?? '';
+                                        $kontak = $DataMember['kontak'] ?? '';
+                                        $email = $DataMember['email'] ?? '';
+
+                                        // Hitung subtotal biaya pendaftaran langsung dengan SUM() prepared statement
+                                        $stmtSubtotal = $Conn->prepare("SELECT COALESCE(SUM(biaya_pendaftaran), 0) AS subtotal FROM event_peserta WHERE id_event = ? AND id_member = ?");
+                                        $stmtSubtotal->bind_param("ss", $id_event, $id_member);
+                                        $stmtSubtotal->execute();
+                                        $rowSubtotal = $stmtSubtotal->get_result()->fetch_assoc();
+                                        $stmtSubtotal->close();
+                                        $subtotal = (float)($rowSubtotal['subtotal'] ?? 0);
+
+                                        // Ambil seluruh setting_transaksi dalam 1 query (menggantikan 4 GetDetailData)
+                                        $kategoriSetting = 'Pendaftaran';
+                                        $stmtSetting = $Conn->prepare(
+                                            "SELECT ppn_pph, biaya_layanan, biaya_lainnya, potongan_lainnya
+                                             FROM setting_transaksi
+                                             WHERE kategori = ?
+                                             LIMIT 1"
+                                        );
+                                        $stmtSetting->bind_param("s", $kategoriSetting);
+                                        $stmtSetting->execute();
+                                        $DataSetting = $stmtSetting->get_result()->fetch_assoc();
+                                        $stmtSetting->close();
+
+                                        $ppn_pph_pendaftaran = (float)($DataSetting['ppn_pph'] ?? 0);
+                                        $biaya_layanan_pendaftaran = (float)($DataSetting['biaya_layanan'] ?? 0);
+                                        $biaya_lainnya_pendaftaran = $DataSetting['biaya_lainnya'] ?? '';
+                                        $potongan_lainnya_pendaftaran = $DataSetting['potongan_lainnya'] ?? '';
+
+                                        // Hitung PPN
+                                        $rp_ppn = (!empty($ppn_pph_pendaftaran) && !empty($subtotal))
+                                            ? round(($ppn_pph_pendaftaran / 100) * $subtotal)
+                                            : 0;
+
                                         $total_biaya = 0;
                                         $total_potongan = 0;
                                         $json_biaya = [];
                                         $json_potongan = [];
 
-                                        //Hitung biaya lainnya
-                                         if(!empty($biaya_lainnya_pendaftaran)){
-                                            $biaya_lainnya_pendaftaran_arry=json_decode($biaya_lainnya_pendaftaran, true);
-                                            if(!empty(count($biaya_lainnya_pendaftaran_arry))){
-                                                foreach ($biaya_lainnya_pendaftaran_arry as $biaya_lainnya_pendaftaran_list) {
-                                                    $nama_biaya=$biaya_lainnya_pendaftaran_list['nama_biaya'];
-                                                    $nominal_biaya=$biaya_lainnya_pendaftaran_list['nominal_biaya'];
+                                        // Hitung biaya lainnya
+                                        if (!empty($biaya_lainnya_pendaftaran)) {
+                                            $biaya_lainnya_arry = json_decode($biaya_lainnya_pendaftaran, true);
+                                            if (is_array($biaya_lainnya_arry) && count($biaya_lainnya_arry) > 0) {
+                                                foreach ($biaya_lainnya_arry as $item) {
+                                                    $nominal_biaya = (float)($item['nominal_biaya'] ?? 0);
                                                     $total_biaya += $nominal_biaya;
                                                     $json_biaya[] = [
-                                                        'nama_biaya' => $nama_biaya,
+                                                        'nama_biaya' => $item['nama_biaya'] ?? '',
                                                         'nominal_biaya' => $nominal_biaya,
                                                     ];
                                                 }
                                             }
                                         }
-                                        
-                                        //Hitung potongan
-                                        if(!empty($potongan_lainnya_pendaftaran)){
-                                            $potongan_lainnya_pendaftaran_arry=json_decode($potongan_lainnya_pendaftaran, true);
-                                            if(!empty(count($potongan_lainnya_pendaftaran_arry))){
-                                                foreach ($potongan_lainnya_pendaftaran_arry as $potongan_lainnya_pendaftaran_list) {
-                                                    $nama_potongan=$potongan_lainnya_pendaftaran_list['nama_potongan'];
-                                                    $nominal_potongan=$potongan_lainnya_pendaftaran_list['nominal_potongan'];
+
+                                        // Hitung potongan
+                                        if (!empty($potongan_lainnya_pendaftaran)) {
+                                            $potongan_lainnya_arry = json_decode($potongan_lainnya_pendaftaran, true);
+                                            if (is_array($potongan_lainnya_arry) && count($potongan_lainnya_arry) > 0) {
+                                                foreach ($potongan_lainnya_arry as $item) {
+                                                    $nominal_potongan = (float)($item['nominal_potongan'] ?? 0);
                                                     $total_potongan += $nominal_potongan;
                                                     $json_potongan[] = [
-                                                        'nama_potongan' => $nama_potongan,
+                                                        'nama_potongan' => $item['nama_potongan'] ?? '',
                                                         'nominal_potongan' => $nominal_potongan,
                                                     ];
                                                 }
                                             }
                                         }
 
+                                        $json_biaya_str = json_encode($json_biaya);
+                                        $json_potongan_str = json_encode($json_potongan);
+                                        $kategori = "Pendaftaran";
+                                        $status = "Pending";
 
-                                        $json_biaya = json_encode($json_biaya);
-                                        $json_potongan = json_encode($json_potongan);
-                                        $kategori="Pendaftaran";
-                                        $status="Pending";
-
-                                        //Membuat Raw Member
-                                        $raw_member = [
+                                        $raw_member = json_encode([
                                             "id_member" => $id_member,
                                             "nama" => $nama,
                                             "first_name" => $first_name,
                                             "last_name" => $last_name,
                                             "email" => $email,
                                             "kontak" => $kontak
-                                        ];
-                                        $raw_member=json_encode($raw_member, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
-                                        $jumlah_total_transaksi=($subtotal+$rp_ppn+$biaya_layanan_pendaftaran+$total_biaya)-$total_potongan;
-                                        $ongkir=0;
-                                        
-                                        // Insert data ke database
-                                        $query = "INSERT INTO transaksi (
-                                            kode_transaksi, 
-                                            id_member, 
-                                            raw_member, 
-                                            kategori, 
-                                            datetime, 
-                                            tagihan, 
-                                            ongkir, 
-                                            ppn_pph, 
-                                            biaya_layanan, 
-                                            biaya_lainnya, 
-                                            potongan_lainnya, 
-                                            jumlah, 
-                                            status
-                                        ) VALUES (?, ?, ?,  ?, ?, ?,  ?, ?, ?, ?, ?, ?, ?)";
-                                        $stmt = $Conn->prepare($query);
-                                        $stmt->bind_param(
-                                            "sssssssssssss", 
-                                            $kode_transaksi, 
-                                            $id_member, 
-                                            $raw_member, 
-                                            $kategori, 
-                                            $now, 
-                                            $subtotal, 
-                                            $ongkir, 
-                                            $rp_ppn, 
-                                            $biaya_layanan_pendaftaran, 
-                                            $json_biaya, 
-                                            $json_potongan, 
-                                            $jumlah_total_transaksi, 
+                                        ], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+
+                                        $jumlah_total_transaksi = ($subtotal + $rp_ppn + $biaya_layanan_pendaftaran + $total_biaya) - $total_potongan;
+                                        $ongkir = 0;
+
+                                        // Insert data transaksi
+                                        $stmtInsert = $Conn->prepare(
+                                            "INSERT INTO transaksi (
+                                                kode_transaksi,
+                                                id_member,
+                                                raw_member,
+                                                kategori,
+                                                datetime,
+                                                tagihan,
+                                                ongkir,
+                                                ppn_pph,
+                                                biaya_layanan,
+                                                biaya_lainnya,
+                                                potongan_lainnya,
+                                                jumlah,
+                                                status
+                                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                                        );
+                                        $stmtInsert->bind_param(
+                                            "sssssssssssss",
+                                            $kode_transaksi,
+                                            $id_member,
+                                            $raw_member,
+                                            $kategori,
+                                            $now,
+                                            $subtotal,
+                                            $ongkir,
+                                            $rp_ppn,
+                                            $biaya_layanan_pendaftaran,
+                                            $json_biaya_str,
+                                            $json_potongan_str,
+                                            $jumlah_total_transaksi,
                                             $status
                                         );
-                                        if ($stmt->execute()) {
+                                        $insertOk = $stmtInsert->execute();
+                                        $stmtInsert->close();
 
-                                            //Melakukan Update Ke Semua Data event_peserta berdasarkan id_member dan id_event
-                                            $sql_update_event_peserta = "UPDATE event_peserta SET kode_transaksi = ? WHERE id_event = ? AND id_member = ?";
-                                            // Menyiapkan statement
-                                            $stmt_update_event_peserta = $Conn->prepare($sql_update_event_peserta);
-                                            $stmt_update_event_peserta->bind_param('sss', $kode_transaksi, $id_event, $id_member);
-                                            // Eksekusi statement dan cek apakah berhasil
-                                            if ($stmt_update_event_peserta->execute()) {
-                                                $validasi_proses="Valid";
-                                            }else{
-                                                $validasi_proses="Terjadi Kesalahan Pada Saat Update Data Ke Transaksi Pada Database Peserta";
+                                        if ($insertOk) {
+                                            $stmt_update = $Conn->prepare("UPDATE event_peserta SET kode_transaksi = ? WHERE id_event = ? AND id_member = ?");
+                                            $stmt_update->bind_param('sss', $kode_transaksi, $id_event, $id_member);
+                                            $updateOk = $stmt_update->execute();
+                                            $stmt_update->close();
+
+                                            if ($updateOk) {
+                                                $keterangan = "success";
+                                                $code = 200;
+                                            } else {
+                                                $keterangan = "Terjadi Kesalahan Pada Saat Update Data Ke Transaksi Pada Database Peserta";
                                             }
-
-                                        }else{
-                                            $validasi_proses="Terjadi Kesalahan Pada Saat Insert Data Transaksi";
-                                        }
-                                        
-                                        if($validasi_proses=="Valid"){
-                                            $keterangan = "success";
-                                            $code = 200;
-                                        }else{
-                                            $keterangan =  $validasi_proses;
+                                        } else {
+                                            $keterangan = "Terjadi Kesalahan Pada Saat Insert Data Transaksi";
                                         }
                                     }
                                 }
@@ -238,8 +233,6 @@
                     } else {
                         $keterangan = "X-Token Yang Digunakan Tidak Valid";
                     }
-                    
-                    $stmt->close();
                 }
             }
         } catch (Exception $e) {

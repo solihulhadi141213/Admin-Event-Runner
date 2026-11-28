@@ -1,45 +1,44 @@
 <?php
 // ------------------------------------------------------------
-// Image Proxy – serve images from the Marchandise folder
+// Image Proxy – sajikan gambar dari folder Marchandise
+// Kompatibel PHP 8.5: gunakan new finfo() (OOP) bukan finfo_open/finfo_close
 // ------------------------------------------------------------
-// Start with a clean output buffer; included config files may echo whitespace.
 ob_start();
 include '../../_Config/Connection.php';
 include '../../_Config/GlobalFunction.php';
 include '../../_Config/SettingGeneral.php';
-ob_end_clean(); // discard any accidental output from includes
+ob_end_clean(); // buang output yang tidak sengaja dari include
 
 if (isset($_GET['foto'])) {
     // ------------------------------------------------
-    // 1. Sanitize filename to prevent path traversal attacks
+    // 1. Sanitasi nama file untuk mencegah path traversal
     // ------------------------------------------------
-    $foto = basename($_GET['foto']); // removes any directory components
-    $foto_path = "../../assets/img/Marchandise/{$foto}"; // folder name as on disk
+    $foto      = basename($_GET['foto']);
+    $foto_path = "../../assets/img/Marchandise/{$foto}";
 
     // ------------------------------------------------
-    // 2. Validate existence and readability of the file
+    // 2. Validasi keberadaan dan keterbacaan file
     // ------------------------------------------------
-    if (!file_exists($foto_path)) {
+    if (!is_file($foto_path)) {
         header('HTTP/1.1 404 Not Found');
-        echo 'File not found';
+        echo 'File tidak ditemukan';
         exit;
     }
     if (!is_readable($foto_path)) {
         header('HTTP/1.1 403 Forbidden');
-        echo 'File not readable';
+        echo 'File tidak dapat dibaca';
         exit;
     }
 
     // ------------------------------------------------
-    // 3. Determine MIME type and output the image
+    // 3. Tentukan MIME type lalu keluarkan gambar
+    //    PHP 8.5: gunakan OOP new finfo() – finfo_open/finfo_close deprecated
     // ------------------------------------------------
-    $finfo = finfo_open(FILEINFO_MIME_TYPE);
-    $mimeType = finfo_file($finfo, $foto_path);
-    finfo_close($finfo);
+    $finfo    = new finfo(FILEINFO_MIME_TYPE);
+    $mimeType = $finfo->file($foto_path);
 
     header('Content-Type: ' . $mimeType);
     header('Content-Disposition: inline; filename="' . $foto . '"');
-    // Ensure no buffered output precedes the binary data
     if (ob_get_level()) {
         ob_end_clean();
     }

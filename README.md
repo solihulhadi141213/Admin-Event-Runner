@@ -93,8 +93,8 @@ Aplikasi ini dikembangkan menggunakan PHP native dengan database MySQL/MariaDB d
 ### Backend
 | Teknologi | Versi | Keterangan |
 |-----------|-------|------------|
-| PHP | 8.2+ | Bahasa pemrograman server-side |
-| MySQL / MariaDB | 5.7+ / 10.3+ | Basis data relasional |
+| PHP | 8.5 | Bahasa pemrograman server-side |
+| MySQL  | 8.4.7 | Basis data relasional |
 | Apache Web Server | - | Web server (WAMP/XAMPP) |
 
 ### Frontend

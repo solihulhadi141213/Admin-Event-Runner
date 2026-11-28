@@ -21,7 +21,7 @@
         try {
             // Tangkap Header
             $headers = getallheaders();
-            
+
             // Validasi x-token tidak boleh kosong
             if (!isset($headers['x-token'])) {
                 $keterangan = "x-token Tidak Boleh Kosong";
@@ -37,110 +37,123 @@
                     if (!isset($Tangkap['id_member_login'])) {
                         $keterangan = "ID Member Login Tidak Boleh Kosong";
                     } else {
-                        // Buat Dalam Bentukk Variabel
+                        // Buat Dalam Bentuk Variabel
                         $xtoken = validateAndSanitizeInput($headers['x-token']);
                         $email = validateAndSanitizeInput($Tangkap['email']);
                         $id_member_login = validateAndSanitizeInput($Tangkap['id_member_login']);
+
                         // Validasi x-token menggunakan prepared statements
-                        $stmt = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
-                        $stmt->bind_param("s", $xtoken);
-                        $stmt->execute();
-                        $result = $stmt->get_result();
-                        $DataValidasiToken = $result->fetch_assoc();
-                        
+                        $stmtToken = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
+                        $stmtToken->bind_param("s", $xtoken);
+                        $stmtToken->execute();
+                        $resultToken = $stmtToken->get_result();
+                        $DataValidasiToken = $resultToken->fetch_assoc();
+                        $stmtToken->close(); // Tutup segera setelah selesai dipakai
+
                         if ($DataValidasiToken) {
                             $datetime_creat = $DataValidasiToken['datetime_creat'];
                             $datetime_expired = $DataValidasiToken['datetime_expired'];
-                            
+
                             // Cek Token Apakah Masih Berlaku
                             if ($now >= $datetime_creat && $now <= $datetime_expired) {
                                 // Validasi berhasil, lanjutkan dengan logika
                                 $id_api_session = $DataValidasiToken['id_api_session'];
                                 $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
                                 $title_api_key = GetDetailData($Conn, 'setting_api_key', 'id_setting_api_key', $id_setting_api_key, 'title_api_key');
-                                
-                                //Validasi email Dan id_member_login
-                                $stmt = $Conn->prepare("SELECT * FROM member_login WHERE id_member_login = ?");
-                                $stmt->bind_param("s", $id_member_login);
-                                $stmt->execute();
-                                $result = $stmt->get_result();
-                                $DataMember = $result->fetch_assoc();
+
+                                // Validasi email Dan id_member_login
+                                $stmtMember = $Conn->prepare("SELECT * FROM member_login WHERE id_member_login = ?");
+                                $stmtMember->bind_param("s", $id_member_login);
+                                $stmtMember->execute();
+                                $resultMember = $stmtMember->get_result();
+                                $DataMember = $resultMember->fetch_assoc();
+                                $stmtMember->close(); // Tutup segera setelah selesai dipakai
+
                                 if (!empty($DataMember['id_member'])) {
-                                    $id_member=$DataMember['id_member'];
-                                    $datetime_expired=$DataMember['datetime_expired'];
-                                    //Cek Apakah Sessi Login Sudah Berakhir?
-                                    if($datetime_expired<$now){
+                                    $id_member = $DataMember['id_member'];
+                                    $datetime_expired = $DataMember['datetime_expired'];
+                                    // Cek Apakah Sessi Login Sudah Berakhir?
+                                    if ($datetime_expired < $now) {
                                         $keterangan = "Sessi Login Sudah Berakhir";
-                                    }else{
-                                        //Buka Email Di Database
-                                        $email_member=GetDetailData($Conn, 'member', 'id_member', $id_member, 'email');
-                                        //Cek Apakah Email Sesuai
-                                        if($email_member!==$email){
+                                    } else {
+                                        // Buka Email Di Database
+                                        $email_member = GetDetailData($Conn, 'member', 'id_member', $id_member, 'email');
+                                        // Cek Apakah Email Sesuai
+                                        if ($email_member !== $email) {
                                             $keterangan = "Email dengan ID Login Tidak Sesuai ($email_member | $email)";
-                                        }else{
+                                        } else {
                                             // Cek Apakah Ada Item Keranjang Untuk Member Ini
-                                            $jml_data = mysqli_num_rows(mysqli_query($Conn, "SELECT id_transaksi_keranjang FROM transaksi_keranjang WHERE id_member='$id_member'"));
-                                            if(empty($jml_data)){
-                                                $list_keranjang="";
-                                            }else{
-                                                $list_keranjang=[];
-                                                $QryKeranjang = $Conn->prepare("SELECT * FROM transaksi_keranjang WHERE id_member='$id_member' ORDER BY id_transaksi_keranjang DESC");
-                                                $QryKeranjang->execute();
-                                                $ResultKeranjang = $QryKeranjang->get_result();
-                                                while ($DataKeranjang = $ResultKeranjang->fetch_assoc()) {
-                                                    $id_transaksi_keranjang=$DataKeranjang['id_transaksi_keranjang'];
-                                                    $id_barang =$DataKeranjang['id_barang'];
-                                                    $id_varian =$DataKeranjang['id_varian'];
-                                                    $qty =$DataKeranjang['qty'];
-                                                    //Buka Detail Barang
-                                                    $nama_barang=GetDetailData($Conn,'barang','id_barang',$id_barang,'nama_barang');
-                                                    $kategori=GetDetailData($Conn,'barang','id_barang',$id_barang,'kategori');
-                                                    $satuan=GetDetailData($Conn,'barang','id_barang',$id_barang,'satuan');
-                                                    $harga=GetDetailData($Conn,'barang','id_barang',$id_barang,'harga');
-                                                    $stok=GetDetailData($Conn,'barang','id_barang',$id_barang,'stok');
-                                                    $varian=GetDetailData($Conn,'barang','id_barang',$id_barang,'varian');
-                                                    $dimensi=GetDetailData($Conn,'barang','id_barang',$id_barang,'dimensi');
-                                                    $harga_varian_fix=$harga;
-                                                    $nama_varian_fix="";
-                                                    //Ubah Data Json Ke Array
-                                                    $varian_arry=json_decode($varian,true);
-                                                    $dimensi_arry=json_decode($dimensi,true);
-                                                    //Buka Berat
-                                                    $berat=$dimensi_arry['berat'];
-                                                    //Buka Data Varian
-                                                    $varian_data= [];
-                                                    foreach($varian_arry as $varian_list){
-                                                        if(!empty($varian_list['foto_varian'])){
-                                                            $path_foto_varian=''.$base_url.'/_Api/Merchandise/ImageProxy.php?foto='.$varian_list['foto_varian'].'';
-                                                        }else{
-                                                            $path_foto_varian="$base_url/assets/img/No-Image.png";
-                                                        }
-                                                        if(!empty($varian_list['id_varian'])){
-                                                            $id_varian_list=$varian_list['id_varian'];
-                                                        }else{
-                                                            $id_varian_list="";
-                                                        }
-                                                        if(!empty($varian_list['nama_varian'])){
-                                                            $nama_varian=$varian_list['nama_varian'];
-                                                        }else{
-                                                            $nama_varian="";
-                                                        }
-                                                        if(!empty($varian_list['stok_varian'])){
-                                                            $stok_varian=$varian_list['stok_varian'];
-                                                        }else{
-                                                            $stok_varian="";
-                                                        }
-                                                        if(!empty($varian_list['harga_varian'])){
-                                                            $harga_varian=$varian_list['harga_varian'];
-                                                        }else{
-                                                            $harga_varian="";
-                                                        }
-                                                        if(!empty($varian_list['keterangan_varian'])){
-                                                            $keterangan_varian=$varian_list['keterangan_varian'];
-                                                        }else{
-                                                            $keterangan_varian="";
-                                                        }
-                                                        $varian_data[]= [
+                                            $stmtCount = $Conn->prepare("SELECT id_transaksi_keranjang FROM transaksi_keranjang WHERE id_member = ?");
+                                            $stmtCount->bind_param("s", $id_member);
+                                            $stmtCount->execute();
+                                            $resultCount = $stmtCount->get_result();
+                                            $jml_data = $resultCount->num_rows;
+                                            $stmtCount->close(); // Tutup segera setelah selesai dipakai
+
+                                            if (empty($jml_data)) {
+                                                $list_keranjang = "";
+                                            } else {
+                                                $list_keranjang = [];
+                                                // Ambil semua keranjang
+                                                $stmtKeranjang = $Conn->prepare("SELECT * FROM transaksi_keranjang WHERE id_member = ? ORDER BY id_transaksi_keranjang DESC");
+                                                $stmtKeranjang->bind_param("s", $id_member);
+                                                $stmtKeranjang->execute();
+                                                $ResultKeranjang = $stmtKeranjang->get_result();
+                                                $keranjangRows = [];
+                                                $barangIds = [];
+                                                while ($row = $ResultKeranjang->fetch_assoc()) {
+                                                    $keranjangRows[] = $row;
+                                                    $barangIds[] = $row['id_barang'];
+                                                }
+                                                $stmtKeranjang->close(); // Tutup segera setelah selesai dipakai
+
+                                                // Fetch barang details in bulk (satu query untuk semua barang)
+                                                $barangMap = [];
+                                                if (!empty($barangIds)) {
+                                                    $uniqueIds = array_unique($barangIds);
+                                                    $placeholders = implode(',', array_fill(0, count($uniqueIds), '?'));
+                                                    $types = str_repeat('s', count($uniqueIds));
+                                                    $stmtBarang = $Conn->prepare("SELECT id_barang, nama_barang, kategori, satuan, harga, stok, varian, dimensi FROM barang WHERE id_barang IN ($placeholders)");
+                                                    $stmtBarang->bind_param($types, ...array_values($uniqueIds));
+                                                    $stmtBarang->execute();
+                                                    $resultBarang = $stmtBarang->get_result();
+                                                    while ($b = $resultBarang->fetch_assoc()) {
+                                                        $barangMap[$b['id_barang']] = $b;
+                                                    }
+                                                    $stmtBarang->close();
+                                                }
+
+                                                // Build list_keranjang using bulk data
+                                                foreach ($keranjangRows as $DataKeranjang) {
+                                                    $id_transaksi_keranjang = $DataKeranjang['id_transaksi_keranjang'];
+                                                    $id_barang = $DataKeranjang['id_barang'];
+                                                    $id_varian = $DataKeranjang['id_varian'];
+                                                    $qty = $DataKeranjang['qty'];
+                                                    $DataBarang = $barangMap[$id_barang] ?? [];
+                                                    $nama_barang = $DataBarang['nama_barang'] ?? '';
+                                                    $kategori = $DataBarang['kategori'] ?? '';
+                                                    $satuan = $DataBarang['satuan'] ?? '';
+                                                    $harga = $DataBarang['harga'] ?? '';
+                                                    $stok = $DataBarang['stok'] ?? '';
+                                                    $varian = $DataBarang['varian'] ?? '';
+                                                    $dimensi = $DataBarang['dimensi'] ?? '';
+                                                    $harga_varian_fix = $harga;
+                                                    $nama_varian_fix = "";
+                                                    // Ubah Data Json Ke Array
+                                                    $varian_arry = json_decode($varian, true) ?? [];
+                                                    $dimensi_arry = json_decode($dimensi, true) ?? [];
+                                                    $berat = $dimensi_arry['berat'] ?? '';
+                                                    $varian_data = [];
+                                                    foreach ($varian_arry as $varian_list) {
+                                                        $path_foto_varian = !empty($varian_list['foto_varian'])
+                                                            ? "{$base_url}/_Api/Merchandise/ImageProxy.php?foto={$varian_list['foto_varian']}"
+                                                            : "{$base_url}/assets/img/No-Image.png";
+                                                        $id_varian_list = $varian_list['id_varian'] ?? "";
+                                                        $nama_varian = $varian_list['nama_varian'] ?? "";
+                                                        $stok_varian = $varian_list['stok_varian'] ?? "";
+                                                        $harga_varian = $varian_list['harga_varian'] ?? "";
+                                                        $keterangan_varian = $varian_list['keterangan_varian'] ?? "";
+                                                        $varian_data[] = [
                                                             "id_varian" => $id_varian_list,
                                                             "foto_varian" => $path_foto_varian,
                                                             "nama_varian" => $nama_varian,
@@ -148,20 +161,19 @@
                                                             "harga_varian" => $harga_varian,
                                                             "keterangan_varian" => $keterangan_varian,
                                                         ];
-                                                        //Menentukan Harga Jika Ada Varian
-                                                        if($id_varian_list==$id_varian){
-                                                            $harga_varian_fix=$harga_varian;
-                                                            $nama_varian_fix=$nama_varian;
+                                                        if ($id_varian_list == $id_varian) {
+                                                            $harga_varian_fix = $harga_varian;
+                                                            $nama_varian_fix = $nama_varian;
                                                         }
                                                     }
-                                                    $detail_barang= [
+                                                    $detail_barang = [
                                                         "nama_barang" => $nama_barang,
                                                         "kategori" => $kategori,
                                                         "satuan" => $satuan,
                                                         "harga" => $harga,
                                                         "stok" => $stok,
                                                         "berat" => $berat,
-                                                        "varian" => $varian_data
+                                                        "varian" => $varian_data,
                                                     ];
                                                     $list_keranjang[] = [
                                                         "id_transaksi_keranjang" => $id_transaksi_keranjang,
@@ -170,7 +182,7 @@
                                                         "id_varian_checked" => $id_varian,
                                                         "nama_varian_display" => $nama_varian_fix,
                                                         "harga_fix" => $harga_varian_fix,
-                                                        "qty" => $qty
+                                                        "qty" => $qty,
                                                     ];
                                                 }
                                             }
@@ -179,8 +191,7 @@
                                                 "keranjang" => $jml_data,
                                                 "list_keranjang" => $list_keranjang
                                             ];
-                                            
-                                            //menyimpan Log
+                                            // Menyimpan Log
                                             $SimpanLog = insertLogApi($Conn, $id_setting_api_key, $title_api_key, $service_name, 200, "success", $now);
                                             if ($SimpanLog !== "Success") {
                                                 $keterangan = "Gagal Menyimpan Log Service";
@@ -191,7 +202,7 @@
                                             }
                                         }
                                     }
-                                }else{
+                                } else {
                                     $keterangan = "Sessi Login Tidak Ditemukan";
                                 }
                             } else {
@@ -200,7 +211,6 @@
                         } else {
                             $keterangan = "X-Token Yang Digunakan Tidak Valid";
                         }
-                        $stmt->close();
                     }
                 }
             }

@@ -3,10 +3,12 @@
     include "../../_Config/Connection.php";
     include "../../_Config/GlobalFunction.php";
     include "../../_Config/SettingGeneral.php";
+
     // Time Zone
     date_default_timezone_set("Asia/Jakarta");
     $now = date('Y-m-d H:i:s');
     $service_name = "Kirim Assesment";
+
     // Setting default response
     $code = 201;
     $keterangan = "Terjadi kesalahan";
@@ -17,313 +19,238 @@
         $keterangan = "Metode Pengiriman Data Hanya Boleh Menggunakan POST";
     } else {
         try {
-            // Tangkap Header
             $headers = getallheaders();
 
-            // Validasi x-token tidak boleh kosong
             if (!isset($headers['x-token'])) {
                 $keterangan = "x-token Tidak Boleh Kosong";
             } else {
-                // Tangkap data dan decode
                 $raw = file_get_contents('php://input');
                 $Tangkap = json_decode($raw, true);
 
-                // Validasi kelengkapan data tidak boleh kosong
                 if (!isset($Tangkap['id_event'])) {
                     $keterangan = "ID Event Tidak Boleh Kosong";
-                } else if (!isset($Tangkap['id_event_peserta'])) {
+                } elseif (!isset($Tangkap['id_event_peserta'])) {
                     $keterangan = "ID Peserta Tidak Boleh Kosong";
-                } else if (!isset($Tangkap['id_event_assesment_form'])) {
+                } elseif (!isset($Tangkap['id_event_assesment_form'])) {
                     $keterangan = "ID Assesment Form Tidak Boleh Kosong";
-                } else if (!isset($Tangkap['form_value'])) {
+                } elseif (!isset($Tangkap['form_value'])) {
                     $keterangan = "Nilai/Isi Form Tidak Boleh Kosong";
                 } else {
-                    // Buat Variabel
                     $xtoken = validateAndSanitizeInput($headers['x-token']);
                     $id_event_peserta = validateAndSanitizeInput($Tangkap['id_event_peserta']);
                     $id_event = validateAndSanitizeInput($Tangkap['id_event']);
                     $id_event_assesment_form = validateAndSanitizeInput($Tangkap['id_event_assesment_form']);
-                    $form_value =$Tangkap['form_value'];
-                    //Validasi Tipe Dan Karakter Data
-                    if (strlen($Tangkap['id_event']) > 36) { 
-                        $ValidasiJumlahKarakter= 'ID Event Tidak Valid Karena Terlalu Panjang'; 
-                    }else{
-                        if (strlen($Tangkap['id_event_assesment_form']) > 36) { 
-                            $ValidasiJumlahKarakter= 'ID Assesment Form Tidak Valid Karena Terlalu Panjang'; 
-                        }else{
-                            $ValidasiJumlahKarakter='Valid'; 
-                        }
-                    }
-                    if($ValidasiJumlahKarakter!=="Valid"){
-                        $keterangan = $ValidasiJumlahKarakter;
-                    }else{
-                        // Validasi x-token menggunakan prepared statements
-                        $stmt = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
+                    $form_value = $Tangkap['form_value'];
+
+                    if (strlen((string)$Tangkap['id_event']) > 36) {
+                        $keterangan = 'ID Event Tidak Valid Karena Terlalu Panjang';
+                    } elseif (strlen((string)$Tangkap['id_event_assesment_form']) > 36) {
+                        $keterangan = 'ID Assesment Form Tidak Valid Karena Terlalu Panjang';
+                    } else {
+                        // Validasi x-token dan ambil title_api_key inline
+                        $stmt = $Conn->prepare(
+                            "SELECT a.id_api_session, a.id_setting_api_key, a.datetime_creat, a.datetime_expired, s.title_api_key
+                             FROM api_session a
+                             LEFT JOIN setting_api_key s ON a.id_setting_api_key = s.id_setting_api_key
+                             WHERE a.xtoken = ?
+                             LIMIT 1"
+                        );
                         $stmt->bind_param("s", $xtoken);
                         $stmt->execute();
-                        $result = $stmt->get_result();
-                        $DataValidasiToken = $result->fetch_assoc();
+                        $DataValidasiToken = $stmt->get_result()->fetch_assoc();
+                        $stmt->close();
+
                         if ($DataValidasiToken) {
                             $datetime_creat = $DataValidasiToken['datetime_creat'];
                             $datetime_expired = $DataValidasiToken['datetime_expired'];
-                            // Cek Token Apakah Masih Berlaku
+
                             if ($now >= $datetime_creat && $now <= $datetime_expired) {
-                                $id_api_session = $DataValidasiToken['id_api_session'];
                                 $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
-                                $title_api_key = GetDetailData($Conn, 'setting_api_key', 'id_setting_api_key', $id_setting_api_key, 'title_api_key');
-                                //Validasi id_event
-                                $ValidasiEvent=GetDetailData($Conn, 'event', 'id_event', $id_event, 'id_event');
-                                if(empty($ValidasiEvent)){
-                                    $ValidasiKebenaranData="ID Event Tidak Valid";
-                                }else{
-                                    //Validasi ID Assesment Form
-                                    $ValidasiAssesmentForm=GetDetailData($Conn, 'event_assesment_form', 'id_event_assesment_form', $id_event_assesment_form, 'id_event');
-                                    if(empty($ValidasiAssesmentForm)){
-                                        $ValidasiKebenaranData="ID Assesment Form Tidak Valid";
-                                    }else{
-                                        //Validasi Event Dan Kesesuain dengan kategori
-                                        if($ValidasiAssesmentForm!==$ValidasiEvent){
-                                            $ValidasiKebenaranData="ID Pada Assesment Form Tidak Sesuai Dengan Event";
-                                        }else{
-                                            $ValidasiKebenaranData="Valid";
-                                        }
-                                    }
-                                }
-                                if($ValidasiKebenaranData!=="Valid"){
-                                    $keterangan =$ValidasiKebenaranData;
-                                }else{
-                                    //Validasi Tanggal Penyelenggaraan Event
-                                    $mulai_pendaftaran=GetDetailData($Conn, 'event', 'id_event', $id_event, 'mulai_pendaftaran');
-                                    $selesai_pendaftaran=GetDetailData($Conn, 'event', 'id_event', $id_event, 'selesai_pendaftaran');
-                                    if($now<$mulai_pendaftaran){
-                                        $ValidasiPenyelenggaraanEvent="Pendaftaran Event Tersebut Belum Dimulai";
-                                    }else{
-                                        if($now>$selesai_pendaftaran){
-                                            $ValidasiPenyelenggaraanEvent="Pendaftaran Event Tersebut Sudah Berakhir";
-                                        }else{
-                                            $ValidasiPenyelenggaraanEvent="Valid";
-                                        }
-                                    }
-                                    if($ValidasiPenyelenggaraanEvent!=="Valid"){
-                                        $keterangan =$ValidasiPenyelenggaraanEvent;
-                                    }else{
-                                        //Buka Detail Form
-                                        $form_type=GetDetailData($Conn, 'event_assesment_form', 'id_event_assesment_form', $id_event_assesment_form, 'form_type');
-                                        $alternatif=GetDetailData($Conn, 'event_assesment_form', 'id_event_assesment_form', $id_event_assesment_form, 'alternatif');
-                                        //Buka ID Peserta
-                                        $QryPeserta = $Conn->prepare("SELECT id_event_peserta FROM event_peserta WHERE id_event = ? AND id_event_peserta = ?");
-                                        if ($QryPeserta === false) {
-                                            $ValidasiPeserta="Terjadi Kesalahan Pada Saat Membuka ID Peserta";
-                                        }
-                                        // Bind parameter
-                                        $QryPeserta->bind_param("ss", $id_event, $id_event_peserta);
-                                        // Eksekusi query
-                                        if (!$QryPeserta->execute()) {
-                                            $ValidasiPeserta="Terjadi Kesalahan Pada Saat Membuka ID Peserta Dari Database";
-                                        }
-                                        // Mengambil hasil
-                                        $ResultPeserta = $QryPeserta->get_result();
-                                        $DataPeserta = $ResultPeserta->fetch_assoc();
-                                        // Menutup statement
-                                        $QryPeserta->close();
-                                        // Mengembalikan hasil
-                                        if (empty($DataPeserta['id_event_peserta'])) {
-                                            $ValidasiPeserta="ID Peserta Tidak Ditemukan";
+                                $title_api_key = $DataValidasiToken['title_api_key'] ?? '';
+
+                                // Ambil data event dalam 1 query (menggantikan 3 GetDetailData)
+                                $stmtEvent = $Conn->prepare("SELECT id_event, mulai_pendaftaran, selesai_pendaftaran FROM event WHERE id_event = ? LIMIT 1");
+                                $stmtEvent->bind_param("s", $id_event);
+                                $stmtEvent->execute();
+                                $DataEvent = $stmtEvent->get_result()->fetch_assoc();
+                                $stmtEvent->close();
+
+                                if (empty($DataEvent['id_event'])) {
+                                    $keterangan = "ID Event Tidak Valid";
+                                } else {
+                                    // Ambil data form assesment dalam 1 query (menggantikan 3 GetDetailData)
+                                    $stmtForm = $Conn->prepare("SELECT id_event, form_type, alternatif FROM event_assesment_form WHERE id_event_assesment_form = ? LIMIT 1");
+                                    $stmtForm->bind_param("s", $id_event_assesment_form);
+                                    $stmtForm->execute();
+                                    $DataForm = $stmtForm->get_result()->fetch_assoc();
+                                    $stmtForm->close();
+
+                                    if (empty($DataForm['id_event'])) {
+                                        $keterangan = "ID Assesment Form Tidak Valid";
+                                    } elseif ($DataForm['id_event'] !== $DataEvent['id_event']) {
+                                        $keterangan = "ID Pada Assesment Form Tidak Sesuai Dengan Event";
+                                    } else {
+                                        $mulai_pendaftaran = $DataEvent['mulai_pendaftaran'];
+                                        $selesai_pendaftaran = $DataEvent['selesai_pendaftaran'];
+
+                                        if ($now < $mulai_pendaftaran) {
+                                            $keterangan = "Pendaftaran Event Tersebut Belum Dimulai";
+                                        } elseif ($now > $selesai_pendaftaran) {
+                                            $keterangan = "Pendaftaran Event Tersebut Sudah Berakhir";
                                         } else {
-                                            $id_event_peserta=$DataPeserta['id_event_peserta'];
-                                            $ValidasiPeserta="Valid";
-                                        }
-                                        //Apabila Validasi Peserta Tidak Valid
-                                        if($ValidasiPeserta!=="Valid"){
-                                            $keterangan=$ValidasiPeserta;
-                                        }else{
-                                            //Buka Data Assesment Jika Ada
-                                            $QryAssesment = $Conn->prepare("SELECT id_event_assesment FROM event_assesment WHERE id_event_assesment_form = ? AND id_event_peserta  = ?");
-                                            if ($QryAssesment === false) {
-                                                $ValidasiBukaDataAssesmentLama="Terjadi Kesalahan Pada Saat Membuka Assesment Lama";
-                                            }
-                                            $QryAssesment->bind_param("ss", $id_event_assesment_form, $id_event_peserta);
-                                            if (!$QryAssesment->execute()) {
-                                                $ValidasiBukaDataAssesmentLama="Terjadi Kesalahan Pada Saat Data Assesment Dari Database";
-                                            }
-                                            $ResultAssesment = $QryAssesment->get_result();
-                                            $DataAssesment = $ResultAssesment->fetch_assoc();
-                                            if (empty($DataAssesment['id_event_assesment'])) {
-                                                $id_event_assesment="";
-                                                $ValidasiBukaDataAssesmentLama="Valid";
+                                            $form_type = $DataForm['form_type'] ?? '';
+                                            $alternatif = $DataForm['alternatif'] ?? '';
+
+                                            // Validasi peserta
+                                            $QryPeserta = $Conn->prepare("SELECT id_event_peserta FROM event_peserta WHERE id_event = ? AND id_event_peserta = ? LIMIT 1");
+                                            $QryPeserta->bind_param("ss", $id_event, $id_event_peserta);
+                                            $QryPeserta->execute();
+                                            $DataPeserta = $QryPeserta->get_result()->fetch_assoc();
+                                            $QryPeserta->close();
+
+                                            if (empty($DataPeserta['id_event_peserta'])) {
+                                                $keterangan = "ID Peserta Tidak Ditemukan";
                                             } else {
-                                                $id_event_assesment=$DataAssesment['id_event_assesment'];
-                                                $ValidasiBukaDataAssesmentLama="Valid";
-                                            }
-                                            if($ValidasiBukaDataAssesmentLama!=="Valid"){
-                                                $keterangan=$ValidasiBukaDataAssesmentLama;
-                                            }else{
-                                                // Menutup statement
+                                                $id_event_peserta = $DataPeserta['id_event_peserta'];
+
+                                                // Cek data assesment lama sekaligus ambil assesment_value & status_assesment (menggantikan 2 GetDetailData)
+                                                $QryAssesment = $Conn->prepare(
+                                                    "SELECT id_event_assesment, assesment_value, status_assesment
+                                                     FROM event_assesment
+                                                     WHERE id_event_assesment_form = ? AND id_event_peserta = ?
+                                                     LIMIT 1"
+                                                );
+                                                $QryAssesment->bind_param("ss", $id_event_assesment_form, $id_event_peserta);
+                                                $QryAssesment->execute();
+                                                $DataAssesment = $QryAssesment->get_result()->fetch_assoc();
                                                 $QryAssesment->close();
-                                                //Validasi Untuk Tipe Form
-                                                if($form_type=="file_foto"||$form_type=="file_pdf"){
-                                                    $decoded_image = base64_decode($form_value, true);
+
+                                                $id_event_assesment = $DataAssesment['id_event_assesment'] ?? "";
+                                                $old_assesment_value = $DataAssesment['assesment_value'] ?? "";
+                                                $old_status_assesment = $DataAssesment['status_assesment'] ?? "";
+
+                                                // Validasi tipe form
+                                                $ValidasiFormValue = "Valid";
+                                                if ($form_type === "file_foto" || $form_type === "file_pdf") {
+                                                    $decoded_image = base64_decode((string)$form_value, true);
                                                     if ($decoded_image === false) {
                                                         $ValidasiFormValue = "Base 64 Image Tidak Valid";
                                                     } else {
-                                                        //Validasi Size
-                                                        $max_size=5 * 1024 * 1024;
+                                                        $max_size = 5 * 1024 * 1024;
                                                         if (strlen($decoded_image) > $max_size) {
                                                             $ValidasiFormValue = "File Terlalu Besar (Maksimal 5 Mb)";
-                                                        }else{
-                                                            //Vaidasi Tipe
-                                                            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-                                                            $mime_type = finfo_buffer($finfo, $decoded_image);
-                                                            finfo_close($finfo);
-                                                            if($form_type=="file_foto"){
-                                                                $mime_type_list = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif'];
-                                                            }else{
-                                                                $mime_type_list = ['application/pdf'];
-                                                            }
-                                                            if (!in_array(trim($mime_type), $mime_type_list)) {
+                                                        } else {
+                                                            // Gunakan objek finfo (kompatibel PHP 8.5 tanpa finfo_close)
+                                                            $finfo = new finfo(FILEINFO_MIME_TYPE);
+                                                            $mime_type = trim((string)$finfo->buffer($decoded_image));
+                                                            $mime_type_list = ($form_type === "file_foto")
+                                                                ? ['image/jpeg', 'image/jpg', 'image/png', 'image/gif']
+                                                                : ['application/pdf'];
+
+                                                            if (!in_array($mime_type, $mime_type_list, true)) {
                                                                 $ValidasiFormValue = "Tipe File Tidak Valid";
-                                                            }else{
-                                                                if($mime_type=='image/jpeg'){
-                                                                    $extension=".jpeg";
-                                                                }else{
-                                                                    if($mime_type=='image/jpg'){
-                                                                        $extension=".jpg";
-                                                                    }else{
-                                                                        if($mime_type=='image/png'){
-                                                                            $extension=".png";
-                                                                        }else{
-                                                                            if($mime_type=='image/gif'){
-                                                                                $extension=".gif";
-                                                                            }else{
-                                                                                if($mime_type=='image/jpeg'){
-                                                                                    $extension=".jpeg";
-                                                                                }else{
-                                                                                    if($mime_type=='application/pdf'){
-                                                                                        $extension=".pdf";
-                                                                                    }else{
-                                                                                        $extension="";
-                                                                                    }
-                                                                                }
-                                                                            }
+                                                            } else {
+                                                                $extension = match ($mime_type) {
+                                                                    'image/jpeg' => '.jpeg',
+                                                                    'image/jpg' => '.jpg',
+                                                                    'image/png' => '.png',
+                                                                    'image/gif' => '.gif',
+                                                                    'application/pdf' => '.pdf',
+                                                                    default => '',
+                                                                };
+                                                                $newFileName = bin2hex(random_bytes(16)) . $extension;
+                                                                $uploadPath = '../../assets/img/Assesment/' . $newFileName;
+                                                                if (file_put_contents($uploadPath, $decoded_image) !== false) {
+                                                                    // Hapus file lama jika ada
+                                                                    if (!empty($id_event_assesment) && !empty($old_assesment_value)) {
+                                                                        $old_path = '../../assets/img/Assesment/' . $old_assesment_value;
+                                                                        if (is_file($old_path)) {
+                                                                            unlink($old_path);
                                                                         }
                                                                     }
-                                                                }
-                                                                $newFileName = bin2hex(random_bytes(16)) . ''.$extension.'';
-                                                                $uploadDir = '../../assets/img/Assesment/';
-                                                                $uploadPath = $uploadDir . $newFileName;
-                                                                if (file_put_contents($uploadPath, $decoded_image)) {
-                                                                    // Hapus foto lama jika ada
-                                                                    if (!empty($id_event_assesment)) {
-                                                                        $assesment_value=GetDetailData($Conn,'event_assesment','id_event_assesment',$id_event_assesment,'assesment_value');
-                                                                        $assesment_value_path = '../../assets/img/Assesment/'.$assesment_value.'';
-                                                                        unlink($assesment_value_path);
-                                                                    }
-                                                                    $ValidasiFormValue = "Valid";
-                                                                    $form_value=$newFileName;
+                                                                    $form_value = $newFileName;
                                                                 } else {
                                                                     $ValidasiFormValue = "Terjadi kesalahan saat upload file Foto";
                                                                 }
                                                             }
                                                         }
                                                     }
-                                                }else{
-                                                    if($form_type=="radio"||$form_type=="select_option"){
-                                                        $alternatif_list=json_decode($alternatif, true);
-                                                        $ValueMatching=0;
-                                                        $AlternatifListString=[];
-                                                        foreach ($alternatif_list as $alternatif_list_arr){
-                                                            if($alternatif_list_arr['value']==$form_value){
-                                                                $ValueMatching=$ValueMatching+1;
-                                                            }else{
-                                                                $ValueMatching=$ValueMatching+0;
+                                                } elseif ($form_type === "radio" || $form_type === "select_option") {
+                                                    $alternatif_list = json_decode((string)$alternatif, true);
+                                                    $ValueMatching = 0;
+                                                    $AlternatifListString = [];
+                                                    if (is_array($alternatif_list)) {
+                                                        foreach ($alternatif_list as $alternatif_list_arr) {
+                                                            if (($alternatif_list_arr['value'] ?? null) == $form_value) {
+                                                                $ValueMatching++;
                                                             }
-                                                            $AlternatifListString[]=$alternatif_list_arr['value'];
-                                                        }
-                                                        $AlternatifListStringRaw=json_encode($AlternatifListString);
-                                                        if (empty($ValueMatching)) {
-                                                            $ValidasiFormValue = "Data Yang Anda Kirim Tidak Ada pada Alternatif $AlternatifListStringRaw";
-                                                        }else{
-                                                            $ValidasiFormValue = "Valid";
-                                                        }
-                                                    }else{
-                                                        if($form_type=="checkbox"){
-                                                            $alternatif_array = json_decode($alternatif, true);
-                                                            //Membuat array alternatif
-                                                            $alt_arry=[];
-                                                            foreach($alternatif_array as $alternatif_list){
-                                                                $alt_arry[]=$alternatif_list['value'];
-                                                            }
-                                                            $alt_json = json_encode($alt_arry);
-                                                            //Looping Form Value
-                                                            $ValueInvalid=0;
-                                                            $form_value_array=[];
-                                                            foreach($form_value as $form_value_list){
-                                                                if (!in_array(trim($form_value_list), $alt_arry)) {
-                                                                    $ValueInvalid=$ValueInvalid+1;
-                                                                }else{
-                                                                    $ValueInvalid=$ValueInvalid+0;
-                                                                    $form_value_array[]=$form_value_list;
-                                                                }
-                                                            }
-                                                            if (!empty($ValueInvalid)) {
-                                                                $ValidasiFormValue = "Terdapat $ValueInvalid data yang tidak ada pada $alt_json";
-                                                            }else{
-                                                                //Ubah Form Value Menjadi JSON string
-                                                                $form_value=json_encode($form_value_array);
-                                                                $ValidasiFormValue = "Valid";
-                                                            }
-                                                        }else{
-                                                            if($form_type=="text"){
-                                                                $form_value_length=strlen($form_value);
-                                                                if($form_value_length>100){
-                                                                    $ValidasiFormValue = "Data Yang Anda Kirim Tidak Boleh Lebih Dari 100 Karakter";
-                                                                }else{
-                                                                    $ValidasiFormValue = "Valid";
-                                                                }
-                                                            }else{
-                                                                if($form_type=="textarea"){
-                                                                    $form_value_length=strlen($form_value);
-                                                                    if($form_value_length>500){
-                                                                        $ValidasiFormValue = "Data Yang Anda Kirim Tidak Boleh Lebih Dari 500 Karakter";
-                                                                    }else{
-                                                                        $ValidasiFormValue = "Valid";
-                                                                    }
-                                                                }else{
-                                                                    $ValidasiFormValue = "Tipe Form Tidak Diketahui";
-                                                                }
-                                                            }
+                                                            $AlternatifListString[] = $alternatif_list_arr['value'] ?? '';
                                                         }
                                                     }
+                                                    if ($ValueMatching === 0) {
+                                                        $ValidasiFormValue = "Data Yang Anda Kirim Tidak Ada pada Alternatif " . json_encode($AlternatifListString);
+                                                    }
+                                                } elseif ($form_type === "checkbox") {
+                                                    $alternatif_array = json_decode((string)$alternatif, true);
+                                                    $alt_arry = [];
+                                                    if (is_array($alternatif_array)) {
+                                                        foreach ($alternatif_array as $alternatif_list) {
+                                                            $alt_arry[] = $alternatif_list['value'] ?? '';
+                                                        }
+                                                    }
+                                                    $ValueInvalid = 0;
+                                                    $form_value_array = [];
+                                                    if (is_array($form_value)) {
+                                                        foreach ($form_value as $form_value_list) {
+                                                            if (!in_array(trim((string)$form_value_list), $alt_arry, true)) {
+                                                                $ValueInvalid++;
+                                                            } else {
+                                                                $form_value_array[] = $form_value_list;
+                                                            }
+                                                        }
+                                                    } else {
+                                                        $ValueInvalid = 1;
+                                                    }
+                                                    if ($ValueInvalid > 0) {
+                                                        $ValidasiFormValue = "Terdapat $ValueInvalid data yang tidak ada pada " . json_encode($alt_arry);
+                                                    } else {
+                                                        $form_value = json_encode($form_value_array);
+                                                    }
+                                                } elseif ($form_type === "text") {
+                                                    if (strlen((string)$form_value) > 100) {
+                                                        $ValidasiFormValue = "Data Yang Anda Kirim Tidak Boleh Lebih Dari 100 Karakter";
+                                                    }
+                                                } elseif ($form_type === "textarea") {
+                                                    if (strlen((string)$form_value) > 500) {
+                                                        $ValidasiFormValue = "Data Yang Anda Kirim Tidak Boleh Lebih Dari 500 Karakter";
+                                                    }
+                                                } else {
+                                                    $ValidasiFormValue = "Tipe Form Tidak Diketahui";
                                                 }
-                                                if($ValidasiFormValue!=="Valid"){
-                                                    $keterangan=$ValidasiFormValue;
-                                                }else{
-                                                    //Apabila Data Belum ADa Maka Insert
-                                                    if(empty($id_event_assesment)) {
-                                                        //Buat JSON Status
-                                                        $status_assesment_array=[
-                                                            "status_assesment" => "Pending",
-                                                            "komentar" => "",
-                                                        ];
-                                                        $status_assesment = json_encode($status_assesment_array);
-                                                        // Insert data ke database
-                                                        $query = "INSERT INTO event_assesment (
-                                                            id_event_assesment_form, 
-                                                            id_event_peserta, 
-                                                            assesment_value, 
-                                                            status_assesment
-                                                        ) 
-                                                        VALUES (?, ?, ?, ?)";
-                                                        $stmt = $Conn->prepare($query);
-                                                        $stmt->bind_param(
-                                                            "ssss", 
-                                                            $id_event_assesment_form, 
-                                                            $id_event_peserta, 
-                                                            $form_value, 
-                                                            $status_assesment
+
+                                                if ($ValidasiFormValue !== "Valid") {
+                                                    $keterangan = $ValidasiFormValue;
+                                                } else {
+                                                    $status_assesment = json_encode([
+                                                        "status_assesment" => "Pending",
+                                                        "komentar" => "",
+                                                    ]);
+
+                                                    if (empty($id_event_assesment)) {
+                                                        // Insert data baru
+                                                        $stmtSave = $Conn->prepare(
+                                                            "INSERT INTO event_assesment (
+                                                                id_event_assesment_form,
+                                                                id_event_peserta,
+                                                                assesment_value,
+                                                                status_assesment
+                                                            ) VALUES (?, ?, ?, ?)"
                                                         );
-                                                        if ($stmt->execute()) {
-                                                            //menyimpan Log
+                                                        $stmtSave->bind_param("ssss", $id_event_assesment_form, $id_event_peserta, $form_value, $status_assesment);
+                                                        $saveOk = $stmtSave->execute();
+                                                        $stmtSave->close();
+
+                                                        if ($saveOk) {
                                                             $SimpanLog = insertLogApi($Conn, $id_setting_api_key, $title_api_key, $service_name, 200, "success", $now);
                                                             if ($SimpanLog !== "Success") {
                                                                 $keterangan = "Gagal Menyimpan Log Service";
@@ -335,31 +262,24 @@
                                                         } else {
                                                             $keterangan = "Terjadi kesalahan saat menyimpan ke database";
                                                         }
-                                                    }else{
-                                                        //Kalau Sudah Cek Statusnya
-                                                        $assesment_status_data=GetDetailData($Conn, 'event_assesment', 'id_event_assesment', $id_event_assesment, 'status_assesment');
-                                                        $assesment_status_arry=json_decode($assesment_status_data, true);
-                                                        $status=$assesment_status_arry['status_assesment'];
-                                                        if($status=="Valid"){
+                                                    } else {
+                                                        // Cek status sebelum update
+                                                        $assesment_status_arry = json_decode((string)$old_status_assesment, true);
+                                                        $status = $assesment_status_arry['status_assesment'] ?? '';
+
+                                                        if ($status === "Valid") {
                                                             $keterangan = "Data Assesment Tidak Bisa Diubah Karena Sudah Selesai";
-                                                        }else{
-                                                            //Buat JSON Status
-                                                            $status_assesment_array=[
-                                                                "status_assesment" => "Pending",
-                                                                "komentar" => "",
-                                                            ];
-                                                            $status_assesment = json_encode($status_assesment_array);
-                                                            //Update
-                                                            $sql = "UPDATE event_assesment SET 
-                                                                assesment_value = ?,
-                                                                status_assesment = ?
-                                                            WHERE id_event_assesment = ?";
-                                                            // Menyiapkan statement
-                                                            $stmt = $Conn->prepare($sql);
-                                                            $stmt->bind_param('sss', $form_value, $status_assesment, $id_event_assesment);
-                                                            // Eksekusi statement dan cek apakah berhasil
-                                                            if ($stmt->execute()) {
-                                                                //menyimpan Log
+                                                        } else {
+                                                            $stmtUpd = $Conn->prepare(
+                                                                "UPDATE event_assesment
+                                                                 SET assesment_value = ?, status_assesment = ?
+                                                                 WHERE id_event_assesment = ?"
+                                                            );
+                                                            $stmtUpd->bind_param("sss", $form_value, $status_assesment, $id_event_assesment);
+                                                            $updOk = $stmtUpd->execute();
+                                                            $stmtUpd->close();
+
+                                                            if ($updOk) {
                                                                 $SimpanLog = insertLogApi($Conn, $id_setting_api_key, $title_api_key, $service_name, 200, "success", $now);
                                                                 if ($SimpanLog !== "Success") {
                                                                     $keterangan = "Gagal Menyimpan Log Service";
@@ -368,8 +288,8 @@
                                                                     $keterangan = "success";
                                                                     $code = 200;
                                                                 }
-                                                            }else{
-                                                                $keterangan= 'Terjadi kesalahan pada saat update data pada database!.';
+                                                            } else {
+                                                                $keterangan = 'Terjadi kesalahan pada saat update data pada database!.';
                                                             }
                                                         }
                                                     }
@@ -384,8 +304,6 @@
                         } else {
                             $keterangan = "X-Token Yang Digunakan Tidak Valid";
                         }
-                        
-                        $stmt->close();
                     }
                 }
             }

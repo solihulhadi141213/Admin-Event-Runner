@@ -1,97 +1,51 @@
 <script type="text/javascript">
-    //Detail Akses
-    $('#scrollingModal2').on('show.bs.modal', function (e) {
-        $('#IsiModalBody').html("<br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br><br>");
+    // Detail Akses: mengisi spacer pada modal sebelum konten dimuat
+    $('#scrollingModal2').on('show.bs.modal', function () {
+        $('#IsiModalBody').html('<?= str_repeat("<br>", 187) ?>');
     });
 </script>
-<?php 
-    $version_date=date('YmdHis');
-    echo '<script type="text/javascript" src="_Partial/Universal.js"></script>';
-    if(empty($_GET['Page'])){
-        echo '<script type="text/javascript" src="_Page/Dashboard/Dashboard.js"></script>';
-    }else{
-        $Page=$_GET['Page'];
-        if($Page=="MyProfile"){
-            echo '<script type="text/javascript" src="_Page/MyProfile/MyProfile.js"></script>';
-        }
-        if($Page=="AksesFitur"){
-            echo '<script type="text/javascript" src="_Page/AksesFitur/AksesFitur.js"></script>';
-        }
-        if($Page=="AksesEntitas"){
-            echo '<script type="text/javascript" src="_Page/AksesEntitas/AksesEntitas.js"></script>';
-        }
-        if($Page=="Akses"){
-            echo '<script type="text/javascript" src="_Page/Akses/Akses.js"></script>';
-        }
-        if($Page=="Member"){
-            echo '<script type="text/javascript" src="_Page/Member/Member.js"></script>';
-        }
-        if($Page=="Event"){
-            echo '<script type="text/javascript" src="_Page/Event/Event.js?v='.$version_date.'"></script>';
-        }
-        if($Page=="Merchandise"){
-            echo '<script type="text/javascript" src="_Page/Merchandise/Merchandise.js"></script>';
-        }
-        if($Page=="RegistrasiEvent"){
-            echo '<script type="text/javascript" src="_Page/RegistrasiEvent/RegistrasiEvent.js"></script>';
-        }
-        if($Page=="TransaksiPenjualan"){
-            echo '<script type="text/javascript" src="_Page/TransaksiPenjualan/TransaksiPenjualan.js?v='.date('YmdHis').'"></script>';
-        }
-        if($Page=="RekapTransaksi"){
-            echo '<script type="text/javascript" src="_Page/RekapTransaksi/RekapTransaksi.js"></script>';
-        }
-        if($Page=="KontenUtama"){
-            echo '<script type="text/javascript" src="_Page/KontenUtama/KontenUtama.js"></script>';
-        }
-        if($Page=="Galeri"){
-            echo '<script type="text/javascript" src="_Page/Galeri/Galeri.js"></script>';
-        }
-        if($Page=="Vidio"){
-            echo '<script type="text/javascript" src="_Page/Vidio/Vidio.js"></script>';
-        }
-        if($Page=="Testimoni"){
-            echo '<script type="text/javascript" src="_Page/Testimoni/Testimoni.js"></script>';
-        }
-        if($Page=="SettingGeneral"){
-            echo '<script type="text/javascript" src="_Page/SettingGeneral/SettingGeneral.js"></script>';
-        }
-        if($Page=="SettingPayment"){
-            echo '<script type="text/javascript" src="_Page/SettingPayment/SettingPayment.js"></script>';
-        }
-        if($Page=="SettingEmail"){
-            echo '<script type="text/javascript" src="_Page/SettingEmail/SettingEmail.js"></script>';
-        }
-        if($Page=="RajaOngkir"){
-            echo '<script type="text/javascript" src="_Page/RajaOngkir/RajaOngkir.js"></script>';
-        }
-        if($Page=="ApiKey"){
-            echo '<script type="text/javascript" src="_Page/ApiKey/ApiKey.js"></script>';
-        }
-        if($Page=="RegionalData"){
-            echo '<script type="text/javascript" src="_Page/RegionalData/RegionalData.js"></script>';
-        }
-        if($Page=="SettingTransaksi"){
-            echo '<script type="text/javascript" src="_Page/SettingTransaksi/SettingTransaksi.js"></script>';
-        }
-        if($Page=="LaporanTransaksi"){
-            echo '<script type="text/javascript" src="_Page/LaporanTransaksi/LaporanTransaksi.js"></script>';
-        }
-        if($Page=="Aktivitas"){
-            echo '<script type="text/javascript" src="_Page/Aktivitas/Aktivitas.js"></script>';
-        }
-        if($Page=="Viewer"){
-            echo '<script type="text/javascript" src="_Page/Viewer/Viewer.js"></script>';
-        }
-        if($Page=="Help"){
-            echo '<script type="text/javascript" src="_Page/Help/Help.js"></script>';
-        }
-        if($Page=="Checkin"){
-            echo '<script type="text/javascript" src="_Page/Checkin/Checkin.js?v='.$version_date.'"></script>';
-        }
+<?php
+    $versionDate = date('YmdHis');
+    $page = $_GET['Page'] ?? '';
+
+    // Mapping halaman ke file JavaScript masing-masing (PHP 8+ match expression)
+    $pageScript = match ($page) {
+        ''                   => '_Page/Dashboard/Dashboard.js',
+        'MyProfile'          => '_Page/MyProfile/MyProfile.js',
+        'AksesFitur'         => '_Page/AksesFitur/AksesFitur.js',
+        'AksesEntitas'       => '_Page/AksesEntitas/AksesEntitas.js',
+        'Akses'              => '_Page/Akses/Akses.js',
+        'Member'             => '_Page/Member/Member.js',
+        'Event'              => "_Page/Event/Event.js?v={$versionDate}",
+        'Merchandise'        => '_Page/Merchandise/Merchandise.js',
+        'RegistrasiEvent'    => '_Page/RegistrasiEvent/RegistrasiEvent.js',
+        'TransaksiPenjualan' => "_Page/TransaksiPenjualan/TransaksiPenjualan.js?v={$versionDate}",
+        'RekapTransaksi'     => '_Page/RekapTransaksi/RekapTransaksi.js',
+        'KontenUtama'        => '_Page/KontenUtama/KontenUtama.js',
+        'Galeri'             => '_Page/Galeri/Galeri.js',
+        'Vidio'              => '_Page/Vidio/Vidio.js',
+        'Testimoni'          => '_Page/Testimoni/Testimoni.js',
+        'SettingGeneral'     => '_Page/SettingGeneral/SettingGeneral.js',
+        'SettingPayment'     => '_Page/SettingPayment/SettingPayment.js',
+        'SettingEmail'       => '_Page/SettingEmail/SettingEmail.js',
+        'RajaOngkir'         => '_Page/RajaOngkir/RajaOngkir.js',
+        'ApiKey'             => '_Page/ApiKey/ApiKey.js',
+        'RegionalData'       => '_Page/RegionalData/RegionalData.js',
+        'SettingTransaksi'   => '_Page/SettingTransaksi/SettingTransaksi.js',
+        'LaporanTransaksi'   => '_Page/LaporanTransaksi/LaporanTransaksi.js',
+        'Aktivitas'          => '_Page/Aktivitas/Aktivitas.js',
+        'Viewer'             => '_Page/Viewer/Viewer.js',
+        'Help'               => '_Page/Help/Help.js',
+        'Checkin'            => "_Page/Checkin/Checkin.js?v={$versionDate}",
+        default              => null,
+    };
+
+    // Muat script global, script spesifik halaman (jika ada), dan script login default
+    echo '<script type="text/javascript" src="_Partial/Universal.js"></script>' . PHP_EOL;
+
+    if ($pageScript !== null) {
+        echo '<script type="text/javascript" src="' . htmlspecialchars($pageScript, ENT_QUOTES, 'UTF-8') . '"></script>' . PHP_EOL;
     }
-    //default Login
-    // echo '<script type="text/javascript" src="_Page/Pendaftaran/Pendaftaran.js"></script>';
-    echo '<script type="text/javascript" src="_Page/Login/Login.js"></script>';
-    // echo '<script type="text/javascript" src="_Page/ResetPassword/ResetPassword.js"></script>';
+
+    echo '<script type="text/javascript" src="_Page/Login/Login.js"></script>' . PHP_EOL;
 ?>

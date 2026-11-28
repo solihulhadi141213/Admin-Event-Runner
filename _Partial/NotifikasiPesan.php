@@ -2,7 +2,7 @@
     <a class="nav-link nav-icon" href="javascript:void(0);" data-bs-toggle="dropdown" id="MenampilkanBelNotifikasiPesan">
         <!-- Disini Akan Ditampilkan Icon Dan Jumlah Notifikasi Testimoni -->
     </a>
-    <ul class="dropdown-menu dropdown-menu-end dropdown-menu-arrow messages" id="MenampilkanListNotifikasiPesan">
+    <ul class="dropdown-menu dropdown-menu-end dropdown-menu-arrow messages" id="MenampilkanListNotifikasiPesan" style="max-height: 380px; overflow-y: auto; overflow-x: hidden;">
         <li class="dropdown-header">
             You have 3 new messages
         </li>

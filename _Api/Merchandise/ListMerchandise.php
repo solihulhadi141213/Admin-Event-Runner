@@ -6,175 +6,141 @@
 
     // Time Zone
     date_default_timezone_set("Asia/Jakarta");
-    $now = date('Y-m-d H:i:s');
+    $now          = date('Y-m-d H:i:s');
     $service_name = "List Merchandise";
 
     // Setting default response
-    $code = 201;
+    $code       = 201;
     $keterangan = "Terjadi kesalahan";
-    $metadata = [];
+    $metadata   = [];
 
     // Validasi Metode Pengiriman Data
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
         $keterangan = "Metode Pengiriman Data Hanya Boleh Menggunakan GET";
     } else {
         try {
-            // Tangkap Header
             $headers = getallheaders();
-            
-            // Validasi x-token tidak boleh kosong
+
             if (!isset($headers['x-token'])) {
                 $keterangan = "x-token Tidak Boleh Kosong";
             } else {
-                // Buat Dalam Bentukk Variabel
                 $xtoken = validateAndSanitizeInput($headers['x-token']);
-                
-                // Validasi x-token menggunakan prepared statements
-                $stmt = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
+
+                // Validasi x-token: sekaligus ambil title_api_key via JOIN
+                $stmt = $Conn->prepare(
+                    "SELECT a.id_api_session, a.id_setting_api_key, a.datetime_creat, a.datetime_expired,
+                            k.title_api_key
+                     FROM api_session a
+                     LEFT JOIN setting_api_key k ON k.id_setting_api_key = a.id_setting_api_key
+                     WHERE a.xtoken = ?"
+                );
                 $stmt->bind_param("s", $xtoken);
                 $stmt->execute();
-                $result = $stmt->get_result();
-                $DataValidasiToken = $result->fetch_assoc();
-                
+                $DataValidasiToken = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+
                 if ($DataValidasiToken) {
-                    $datetime_creat = $DataValidasiToken['datetime_creat'];
+                    $datetime_creat   = $DataValidasiToken['datetime_creat'];
                     $datetime_expired = $DataValidasiToken['datetime_expired'];
-                    
-                    // Cek Token Apakah Masih Berlaku
+
                     if ($now >= $datetime_creat && $now <= $datetime_expired) {
-                        // Validasi berhasil, lanjutkan dengan logika
-                        $id_api_session = $DataValidasiToken['id_api_session'];
+                        $id_api_session     = $DataValidasiToken['id_api_session'];
                         $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
-                        $title_api_key = GetDetailData($Conn, 'setting_api_key', 'id_setting_api_key', $id_setting_api_key, 'title_api_key');
-                        //Hitung Jumlah Data Merchandise Dan Properti Paging
-                        $jumlah_data=mysqli_num_rows(mysqli_query($Conn, "SELECT id_barang FROM barang"));
-                        if(empty($_GET['limit'])){
-                            $limit=0;
-                        }else{
-                            $limit=$_GET['limit'];
-                        }
-                        if(empty($_GET['page'])){
-                            $page=1;
-                            $posisi = 0;
-                        }else{
-                            $page=$_GET['page'];
-                            $posisi = ( $page - 1 ) * $limit;
-                        }
-                        if(empty($_GET['OrderBy'])){
-                            $OrderBy="id_barang";
-                        }else{
-                            $OrderBy=$_GET['OrderBy'];
-                        }
-                        if(empty($_GET['ShortBy'])){
-                            $ShortBy="DESC";
-                        }else{
-                            $ShortBy=$_GET['ShortBy'];
-                        }
-                        if(!empty($limit)){
-                            $jumlah_halaman = ceil($jumlah_data/$limit); 
-                        }else{
-                            $jumlah_halaman =1; 
-                        }
-                        
-                        // Persiapkan Query untuk Mengambil Data Album
-                        if(empty($limit)){
-                            $QryBarang = $Conn->prepare("SELECT * FROM barang ORDER BY $OrderBy $ShortBy");
-                        }else{
-                            $QryBarang = $Conn->prepare("SELECT * FROM barang ORDER BY $OrderBy $ShortBy LIMIT $posisi, $limit");
+                        $title_api_key      = $DataValidasiToken['title_api_key'] ?? '';
+
+                        // --- Whitelist OrderBy dan ShortBy untuk mencegah SQL injection ---
+                        $allowedOrderBy = ['id_barang', 'nama_barang', 'harga', 'stok', 'datetime', 'updatetime'];
+                        $allowedShortBy = ['ASC', 'DESC'];
+
+                        $OrderBy = in_array($_GET['OrderBy'] ?? '', $allowedOrderBy)
+                            ? $_GET['OrderBy']
+                            : 'id_barang';
+                        $ShortBy = in_array(strtoupper($_GET['ShortBy'] ?? ''), $allowedShortBy)
+                            ? strtoupper($_GET['ShortBy'])
+                            : 'DESC';
+
+                        // --- Paging ---
+                        $limit = !empty($_GET['limit']) ? (int) $_GET['limit'] : 0;
+                        $page  = !empty($_GET['page'])  ? (int) $_GET['page']  : 1;
+                        $posisi = ($page - 1) * $limit;
+
+                        // Hitung jumlah data dengan COUNT (lebih efisien dari num_rows)
+                        $stmtJumlah = $Conn->prepare("SELECT COUNT(*) AS total FROM barang");
+                        $stmtJumlah->execute();
+                        $jumlah_data = (int) $stmtJumlah->get_result()->fetch_assoc()['total'];
+                        $stmtJumlah->close();
+
+                        $jumlah_halaman = ($limit > 0) ? (int) ceil($jumlah_data / $limit) : 1;
+
+                        // --- Query list barang (kolom eksplisit, whitelist ORDER) ---
+                        if ($limit > 0) {
+                            $QryBarang = $Conn->prepare(
+                                "SELECT id_barang, nama_barang, kategori, satuan, harga, stok,
+                                        dimensi, varian, foto, datetime, updatetime
+                                 FROM barang ORDER BY $OrderBy $ShortBy LIMIT ?, ?"
+                            );
+                            $QryBarang->bind_param("ii", $posisi, $limit);
+                        } else {
+                            $QryBarang = $Conn->prepare(
+                                "SELECT id_barang, nama_barang, kategori, satuan, harga, stok,
+                                        dimensi, varian, foto, datetime, updatetime
+                                 FROM barang ORDER BY $OrderBy $ShortBy"
+                            );
                         }
                         $QryBarang->execute();
                         $ResultBarang = $QryBarang->get_result();
+                        $QryBarang->close();
 
-                        $list_barang=[];
+                        $list_barang = [];
                         while ($DataBarang = $ResultBarang->fetch_assoc()) {
-                            $id_barang=$DataBarang['id_barang'];
-                            $nama_barang=$DataBarang['nama_barang'];
-                            $kategori=$DataBarang['kategori'];
-                            $satuan=$DataBarang['satuan'];
-                            $harga=$DataBarang['harga'];
-                            $stok=$DataBarang['stok'];
-                            $dimensi=$DataBarang['dimensi'];
-                            $deskripsi=$DataBarang['deskripsi'];
-                            $varian=$DataBarang['varian'];
-                            $datetime=$DataBarang['datetime'];
-                            $updatetime=$DataBarang['updatetime'];
-                            $foto=$DataBarang['foto'];
-                            if(!empty($foto)){
-                                $image_path="$base_url/_Api/Merchandise/ImageProxy.php?foto=$foto";
-                            }else{
-                                $image_path="$base_url/assets/img/No-Image.png";
-                            }
-                            
-                            //Ubah Data Json Ke Array
-                            $dimensi=json_decode($dimensi,true);
-                            $varian_arry=json_decode($varian,true);
-                            //Buka Data Varian
-                            $varian_data= [];
-                            foreach($varian_arry as $varian_list){
-                                if(!empty($varian_list['foto_varian'])){
-                                    $foto_varian=$varian_list['foto_varian'];
-                                    $path_foto_varian="$base_url/_Api/Merchandise/ImageProxy.php?foto=$foto_varian";
-                                }else{
-                                    $path_foto_varian="$base_url/assets/img/No-Image.png";
-                                }
-                                if(!empty($varian_list['id_varian'])){
-                                    $id_varian=$varian_list['id_varian'];
-                                }else{
-                                    $id_varian="";
-                                }
-                                if(!empty($varian_list['nama_varian'])){
-                                    $nama_varian=$varian_list['nama_varian'];
-                                }else{
-                                    $nama_varian="";
-                                }
-                                if(!empty($varian_list['stok_varian'])){
-                                    $stok_varian=$varian_list['stok_varian'];
-                                }else{
-                                    $stok_varian="";
-                                }
-                                if(!empty($varian_list['harga_varian'])){
-                                    $harga_varian=$varian_list['harga_varian'];
-                                }else{
-                                    $harga_varian="";
-                                }
-                                if(!empty($varian_list['keterangan_varian'])){
-                                    $keterangan_varian=$varian_list['keterangan_varian'];
-                                }else{
-                                    $keterangan_varian="";
-                                }
-                                $varian_data[]= [
-                                    "id_varian" => $id_varian,
-                                    "foto_varian" => $path_foto_varian,
-                                    "nama_varian" => $nama_varian,
-                                    "stok_varian" => $stok_varian,
-                                    "harga_varian" => $harga_varian,
-                                    "keterangan_varian" => $keterangan_varian,
+                            $foto = $DataBarang['foto'];
+                            $image_path = !empty($foto)
+                                ? "$base_url/_Api/Merchandise/ImageProxy.php?foto=$foto"
+                                : "$base_url/assets/img/No-Image.png";
+
+                            $dimensi     = json_decode($DataBarang['dimensi'], true);
+                            $varian_arry = json_decode($DataBarang['varian'], true) ?? [];
+
+                            $varian_data = [];
+                            foreach ($varian_arry as $varian_list) {
+                                $path_foto_varian = !empty($varian_list['foto_varian'])
+                                    ? "$base_url/_Api/Merchandise/ImageProxy.php?foto={$varian_list['foto_varian']}"
+                                    : "$base_url/assets/img/No-Image.png";
+
+                                $varian_data[] = [
+                                    "id_varian"         => $varian_list['id_varian']         ?? "",
+                                    "foto_varian"       => $path_foto_varian,
+                                    "nama_varian"       => $varian_list['nama_varian']       ?? "",
+                                    "stok_varian"       => $varian_list['stok_varian']       ?? "",
+                                    "harga_varian"      => $varian_list['harga_varian']      ?? "",
+                                    "keterangan_varian" => $varian_list['keterangan_varian'] ?? "",
                                 ];
                             }
-                            // Add to array
+
                             $list_barang[] = [
-                                "id_barang" => $id_barang,
-                                "nama_barang" => $nama_barang,
-                                "kategori" => $kategori,
-                                "satuan" => $satuan,
-                                "harga" => $harga,
-                                "stok" => $stok,
-                                "dimensi" => $dimensi,
-                                "varian" => $varian_data,
-                                "datetime" => $datetime,
-                                "updatetime" => $updatetime,
-                                "image" => $image_path
+                                "id_barang"   => $DataBarang['id_barang'],
+                                "nama_barang" => $DataBarang['nama_barang'],
+                                "kategori"    => $DataBarang['kategori'],
+                                "satuan"      => $DataBarang['satuan'],
+                                "harga"       => $DataBarang['harga'],
+                                "stok"        => $DataBarang['stok'],
+                                "dimensi"     => $dimensi,
+                                "varian"      => $varian_data,
+                                "datetime"    => $DataBarang['datetime'],
+                                "updatetime"  => $DataBarang['updatetime'],
+                                "image"       => $image_path,
                             ];
                         }
-                        // Add to array
-                        $metadata= [
-                            "jumlah_data" => $jumlah_data,
+
+                        $metadata = [
+                            "jumlah_data"    => $jumlah_data,
                             "jumlah_halaman" => $jumlah_halaman,
-                            "page" => $page,
-                            "limit" => $limit,
-                            "list_barang" => $list_barang
+                            "page"           => $page,
+                            "limit"          => $limit,
+                            "list_barang"    => $list_barang,
                         ];
-                        //menyimpan Log
+
+                        // Simpan Log
                         $SimpanLog = insertLogApi($Conn, $id_setting_api_key, $title_api_key, $service_name, 200, "success", $now);
                         if ($SimpanLog !== "Success") {
                             $keterangan = "Gagal Menyimpan Log Service";
@@ -189,8 +155,6 @@
                 } else {
                     $keterangan = "X-Token Yang Digunakan Tidak Valid";
                 }
-                
-                $stmt->close();
             }
         } catch (Exception $e) {
             $keterangan = "Terjadi kesalahan sistem: " . $e->getMessage();
@@ -199,17 +163,9 @@
     }
 
     // Menyiapkan respons
-    $response = [
-        "message" => $keterangan,
-        "code" => $code,
-    ];
+    $response = ["message" => $keterangan, "code" => $code];
+    $Array    = ["response" => $response, "metadata" => $metadata ?? []];
 
-    $Array = [
-        "response" => $response,
-        "metadata" => $metadata ?? []
-    ];
-
-    // Kirim JSON response
     header('Expires: ' . gmdate('D, d M Y H:i:s \G\M\T', time() + (10 * 60)));
     header("Cache-Control: no-store, no-cache, must-revalidate");
     header('Content-Type: application/json');

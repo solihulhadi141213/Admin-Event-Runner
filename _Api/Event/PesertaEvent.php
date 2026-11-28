@@ -17,121 +17,116 @@
     // Validasi Metode Pengiriman Data
     if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         $keterangan = "Metode Pengiriman Data Hanya Boleh Menggunakan POST";
-        $code = 405; // Method Not Allowed
+        $code = 405;
     } else {
         try {
-            // Tangkap Header
             $headers = getallheaders();
-            
-            // Validasi x-token tidak boleh kosong
+
             if (!isset($headers['x-token'])) {
                 $keterangan = "x-token Tidak Boleh Kosong";
-                $code = 400; // Bad Request
+                $code = 400;
             } else {
                 $xtoken = validateAndSanitizeInput($headers['x-token']);
-                
-                // Prepared Statement untuk Validasi x-token
-                $stmt = $Conn->prepare("SELECT * FROM api_session WHERE xtoken = ?");
+
+                // Validasi x-token dan ambil title_api_key inline
+                $stmt = $Conn->prepare(
+                    "SELECT a.id_api_session, a.id_setting_api_key, a.datetime_creat, a.datetime_expired, s.title_api_key
+                     FROM api_session a
+                     LEFT JOIN setting_api_key s ON a.id_setting_api_key = s.id_setting_api_key
+                     WHERE a.xtoken = ?
+                     LIMIT 1"
+                );
                 $stmt->bind_param("s", $xtoken);
                 $stmt->execute();
-                $result = $stmt->get_result();
-                $DataValidasiToken = $result->fetch_assoc();
-                
+                $DataValidasiToken = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+
                 if ($DataValidasiToken) {
                     $datetime_creat = $DataValidasiToken['datetime_creat'];
                     $datetime_expired = $DataValidasiToken['datetime_expired'];
-                    
-                    // Cek Token Apakah Masih Berlaku
+
                     if ($now >= $datetime_creat && $now <= $datetime_expired) {
-                        $id_api_session = $DataValidasiToken['id_api_session'];
                         $id_setting_api_key = $DataValidasiToken['id_setting_api_key'];
-                        $title_api_key = GetDetailData($Conn, 'setting_api_key', 'id_setting_api_key', $id_setting_api_key, 'title_api_key');
-                        
-                        // Tangkap dan decode data
+                        $title_api_key = $DataValidasiToken['title_api_key'] ?? '';
+
                         $raw = file_get_contents('php://input');
                         $Tangkap = json_decode($raw, true);
 
-                        // Validasi id_event
                         if (empty($Tangkap['id_event'])) {
                             $keterangan = "ID Event Tidak Boleh Kosong";
-                            $code = 400; // Bad Request
+                            $code = 400;
                         } else {
                             $id_event = validateAndSanitizeInput($Tangkap['id_event']);
-                            // Variabel lainnya
-                            $batas = !empty($Tangkap['limit']) ? validateAndSanitizeInput($Tangkap['limit']) : 100;
-                            $page = !empty($Tangkap['page']) ? validateAndSanitizeInput($Tangkap['page']) : 1;
+                            $batas = (!empty($Tangkap['limit']) && is_numeric($Tangkap['limit']) && (int)$Tangkap['limit'] > 0) ? (int)$Tangkap['limit'] : 100;
+                            $page = (!empty($Tangkap['page']) && is_numeric($Tangkap['page']) && (int)$Tangkap['page'] > 0) ? (int)$Tangkap['page'] : 1;
                             $keyword_by = !empty($Tangkap['keyword_by']) ? validateAndSanitizeInput($Tangkap['keyword_by']) : "";
                             $keyword = !empty($Tangkap['keyword']) ? validateAndSanitizeInput($Tangkap['keyword']) : "";
 
-                            // Parameter Shorting
+                            // Whitelist kolom pencarian untuk mencegah SQL injection
+                            $allowedKeywordBy = ['nama', 'email', 'status', 'id_event_peserta'];
+                            if ($keyword_by !== '' && !in_array($keyword_by, $allowedKeywordBy, true)) {
+                                $keyword_by = '';
+                            }
+
                             $ShortBy = "DESC";
-                            $OrderBy = "datetime";
+                            $OrderBy = "ep.datetime";
                             $posisi = ($page - 1) * $batas;
-                            
-                            // Menghitung jumlah data
-                            $query = "SELECT COUNT(id_event_peserta) as jml_data FROM event_peserta ep
-                                    WHERE ep.id_event = ? AND ep.status = 'Lunas'";
 
-                            if (!empty($keyword)) {
-                                $query .= " AND ep.nama LIKE ?";
-                                $keyword = "%" . $keyword . "%";
+                            // Susun klausa WHERE dan parameter dinamis secara aman
+                            $whereClause = " WHERE ep.id_event = ? AND ep.status = 'Lunas'";
+                            $params = [$id_event];
+                            $paramTypes = "s";
+
+                            if ($keyword !== '') {
+                                $keywordLike = "%" . $keyword . "%";
+                                if ($keyword_by !== '') {
+                                    $whereClause .= " AND ep.$keyword_by LIKE ?";
+                                } else {
+                                    $whereClause .= " AND ep.nama LIKE ?";
+                                }
+                                $params[] = $keywordLike;
+                                $paramTypes .= "s";
                             }
 
-                            if (!empty($keyword_by)) {
-                                $query .= " AND ep.$keyword_by LIKE ?";
-                                $keyword = "%" . $keyword . "%";
-                            }
+                            // Hitung total data
+                            $countQuery = "SELECT COUNT(ep.id_event_peserta) AS jml_data FROM event_peserta ep{$whereClause}";
+                            $stmtCount = $Conn->prepare($countQuery);
+                            $stmtCount->bind_param($paramTypes, ...$params);
+                            $stmtCount->execute();
+                            $rowCount = $stmtCount->get_result()->fetch_assoc();
+                            $stmtCount->close();
 
-                            $stmt = $Conn->prepare($query);
-                            if (!empty($keyword)) {
-                                $stmt->bind_param("ss", $id_event, $keyword);
-                            } else {
-                                $stmt->bind_param("s", $id_event);
-                            }
-                            $stmt->execute();
-                            $result = $stmt->get_result();
-                            $row = $result->fetch_assoc();
-                            $jml_data = $row['jml_data'];
+                            $jml_data = (int)($rowCount['jml_data'] ?? 0);
+                            $JmlHalaman = (int)ceil($jml_data / $batas);
 
-                            // Hitung jumlah halaman
-                            $JmlHalaman = ceil($jml_data / $batas);
-
-                            // Buat Data 'list_peserta'
+                            // Ambil daftar peserta
                             $list_peserta = [];
                             if ($jml_data > 0) {
-                                $query = "SELECT ep.*, ek.kategori FROM event_peserta ep 
-                                          LEFT JOIN event_kategori ek ON ep.id_event_kategori = ek.id_event_kategori
-                                          WHERE ep.id_event = ? AND ep.status = 'Lunas'";
+                                $dataQuery = "SELECT ep.id_event_peserta, ep.nama, ek.kategori
+                                              FROM event_peserta ep
+                                              LEFT JOIN event_kategori ek ON ep.id_event_kategori = ek.id_event_kategori
+                                              {$whereClause}
+                                              ORDER BY {$OrderBy} {$ShortBy}
+                                              LIMIT ?, ?";
+                                $dataParams = $params;
+                                $dataParams[] = $posisi;
+                                $dataParams[] = $batas;
+                                $dataTypes = $paramTypes . "ii";
 
-                                if (!empty($keyword)) {
-                                    $query .= " AND ep.nama LIKE ?";
-                                }
-
-                                if (!empty($keyword_by)) {
-                                    $query .= " AND ep.$keyword_by LIKE ?";
-                                }
-
-                                $query .= " ORDER BY $OrderBy $ShortBy LIMIT ?, ?";
-                                $stmt = $Conn->prepare($query);
-
-                                if (!empty($keyword)) {
-                                    $stmt->bind_param("ssii", $id_event, $keyword, $posisi, $batas);
-                                } else {
-                                    $stmt->bind_param("sii", $id_event, $posisi, $batas);
-                                }
-
-                                $stmt->execute();
-                                $result = $stmt->get_result();
-                                while ($DataEvent = $result->fetch_assoc()) {
+                                $stmtList = $Conn->prepare($dataQuery);
+                                $stmtList->bind_param($dataTypes, ...$dataParams);
+                                $stmtList->execute();
+                                $resultList = $stmtList->get_result();
+                                while ($DataEvent = $resultList->fetch_assoc()) {
                                     $list_peserta[] = [
                                         "id_event_peserta" => $DataEvent['id_event_peserta'] ?? null,
                                         "nama" => $DataEvent['nama'] ?? null,
                                         "kategori" => $DataEvent['kategori'] ?? null,
                                     ];
                                 }
+                                $stmtList->close();
                             }
 
-                            // Metadata output
                             $metadata = [
                                 "curent_page" => $page,
                                 "total_page" => $JmlHalaman,
@@ -151,18 +146,16 @@
                         }
                     } else {
                         $keterangan = "X-Token Yang Digunakan Sudah Tidak Berlaku";
-                        $code = 401; // Unauthorized
+                        $code = 401;
                     }
                 } else {
                     $keterangan = "X-Token Yang Digunakan Tidak Valid";
-                    $code = 401; // Unauthorized
+                    $code = 401;
                 }
-                
-                $stmt->close();
             }
         } catch (Exception $e) {
             $keterangan = "Terjadi kesalahan sistem: " . $e->getMessage();
-            $code = 500; // Internal Server Error
+            $code = 500;
         }
     }
 

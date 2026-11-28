@@ -529,6 +529,9 @@ h6 {
 
 .header-nav .notifications {
   inset: 8px -15px auto auto !important;
+  max-height: min(400px, 75vh);
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .header-nav .notifications .notification-item {
@@ -561,6 +564,9 @@ h6 {
 
 .header-nav .messages {
   inset: 8px -15px auto auto !important;
+  max-height: min(400px, 75vh);
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .header-nav .messages .message-item {
