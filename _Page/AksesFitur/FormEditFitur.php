@@ -7,11 +7,9 @@
         echo '<div class="row mb-3">';
         echo '  <div class="col-md-12">';
         echo '      <div class="alert alert-warning border-1 alert-dismissible fade show" role="alert">';
-        echo '          <small class="credit">';
-        echo '              <code class="text-dark">';
-        echo '                  Sesi Akses Sudah Berakhir, Silahkan Login Uang!';
-        echo '              </code>';
-        echo '          </small>';
+        echo '          <small class="credit text-muted">';
+        echo '                  Sesi Akses Sudah Berakhir, Silahkan Login Ulang!';
+        echo '              </small>';
         echo '      </div>';
         echo '  </div>';
         echo '</div>';
@@ -21,9 +19,9 @@
             echo '  <div class="col-md-12">';
             echo '      <div class="alert alert-warning border-1 alert-dismissible fade show" role="alert">';
             echo '          <small class="credit">';
-            echo '              <code class="text-dark">';
+            echo '              <small class="text-muted">';
             echo '                  ID Fitur Tidak Dapat Ditangkap Oleh Sistem!';
-            echo '              </code>';
+            echo '              </small>';
             echo '          </small>';
             echo '      </div>';
             echo '  </div>';
@@ -48,7 +46,9 @@
                     <input type="text" class="form-control" name="kategori" list="ListKategori2" value="<?php echo $KategoriFitur; ?>">
                     <datalist id="ListKategori2">
                         <?php
-                            $query = mysqli_query($Conn, "SELECT DISTINCT kategori FROM akses_fitur ORDER BY kategori ASC");
+                            $stmtKategori=$Conn->prepare("SELECT DISTINCT kategori FROM akses_fitur ORDER BY kategori ASC");
+                            $stmtKategori->execute();
+                            $query=$stmtKategori->get_result();
                             while ($data = mysqli_fetch_array($query)) {
                                 $kategori= $data['kategori'];
                                 echo '<option value="'.$kategori.'">';

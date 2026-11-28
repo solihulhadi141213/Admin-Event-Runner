@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1:3306
--- Generation Time: Nov 27, 2026 at 08:56 PM
+-- Generation Time: Nov 28, 2026 at 10:04 PM
 -- Server version: 8.4.7
 -- PHP Version: 8.5.0
 
@@ -29,18 +29,18 @@ SET time_zone = "+00:00";
 
 DROP TABLE IF EXISTS `akses`;
 CREATE TABLE IF NOT EXISTS `akses` (
-  `id_akses` int NOT NULL AUTO_INCREMENT,
-  `nama_akses` text NOT NULL,
-  `kontak_akses` varchar(20) DEFAULT NULL,
-  `email_akses` text NOT NULL,
-  `password` text NOT NULL,
-  `image_akses` text,
-  `akses` varchar(20) NOT NULL,
-  `datetime_daftar` datetime NOT NULL,
-  `datetime_update` datetime NOT NULL,
+  `id_akses` int UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Kunci utama',
+  `nama_akses` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Nama pengguna, user',
+  `kontak_akses` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT 'Nomor kontak pengguna',
+  `email_akses` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Alamat email',
+  `password` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'password pengguna, (hasing)',
+  `image_akses` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT 'File foto profile',
+  `akses` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Level akses pengguna',
+  `datetime_daftar` datetime NOT NULL COMMENT 'Tanggal, jam kapan data dibuat',
+  `datetime_update` datetime NOT NULL COMMENT 'Tanggal, jam kapan data diperbaharui',
   PRIMARY KEY (`id_akses`),
   KEY `akses` (`akses`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COMMENT='Kredensial akses pengelola aplikasi';
 
 -- --------------------------------------------------------
 
@@ -50,13 +50,13 @@ CREATE TABLE IF NOT EXISTS `akses` (
 
 DROP TABLE IF EXISTS `akses_entitas`;
 CREATE TABLE IF NOT EXISTS `akses_entitas` (
-  `uuid_akses_entitas` varchar(32) NOT NULL,
-  `akses` varchar(20) NOT NULL,
-  `keterangan` text NOT NULL,
+  `uuid_akses_entitas` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Primary key / Kunci Id',
+  `akses` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Nama akses',
+  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Keterangan akses, peran pada sistem',
   PRIMARY KEY (`uuid_akses_entitas`),
   KEY `akses` (`akses`),
   KEY `uuid_akses_entitas` (`uuid_akses_entitas`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Menjelaskan level, entitas, akses';
 
 -- --------------------------------------------------------
 
@@ -66,13 +66,13 @@ CREATE TABLE IF NOT EXISTS `akses_entitas` (
 
 DROP TABLE IF EXISTS `akses_fitur`;
 CREATE TABLE IF NOT EXISTS `akses_fitur` (
-  `id_akses_fitur` int NOT NULL AUTO_INCREMENT,
-  `kode` varchar(32) NOT NULL,
-  `nama` text NOT NULL,
-  `kategori` text NOT NULL,
-  `keterangan` text NOT NULL,
+  `id_akses_fitur` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `kode` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'kode fitur aplikasi',
+  `nama` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Nama fitur aplikasi',
+  `kategori` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Kategori fitur',
+  `keterangan` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Keterangan fitur',
   PRIMARY KEY (`id_akses_fitur`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COMMENT='Daftar kode fitur aplikasi';
 
 -- --------------------------------------------------------
 
@@ -82,14 +82,16 @@ CREATE TABLE IF NOT EXISTS `akses_fitur` (
 
 DROP TABLE IF EXISTS `akses_ijin`;
 CREATE TABLE IF NOT EXISTS `akses_ijin` (
-  `id_akses` int NOT NULL,
-  `id_akses_fitur` int NOT NULL,
-  `kode` varchar(32) NOT NULL,
-  `nama` text NOT NULL,
-  `kategori` text NOT NULL,
+  `id_akses_ijin` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id_akses` int UNSIGNED NOT NULL COMMENT 'ID dari tabel akses',
+  `id_akses_fitur` int UNSIGNED NOT NULL COMMENT 'ID dari tabel akses_fitur',
+  `kode` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `nama` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Nama fitur',
+  `kategori` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Kategori fitur',
+  PRIMARY KEY (`id_akses_ijin`),
   KEY `id_akses` (`id_akses`),
   KEY `id_akses_fitur` (`id_akses_fitur`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COMMENT='Menghubungkan antara akses dan fitur';
 
 -- --------------------------------------------------------
 
@@ -99,12 +101,15 @@ CREATE TABLE IF NOT EXISTS `akses_ijin` (
 
 DROP TABLE IF EXISTS `akses_login`;
 CREATE TABLE IF NOT EXISTS `akses_login` (
-  `id_akses` int NOT NULL,
-  `kategori` varchar(10) NOT NULL COMMENT 'Anggota/Pengurus',
-  `token` varchar(32) NOT NULL,
-  `date_creat` datetime NOT NULL,
-  `date_expired` datetime NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+  `id_akses_login` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id_akses` int UNSIGNED NOT NULL COMMENT 'ID kunci dari tabel akses',
+  `kategori` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Anggota/Pengurus',
+  `token` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Token unik saat login',
+  `date_creat` datetime NOT NULL COMMENT 'Waktu dibuat',
+  `date_expired` datetime NOT NULL COMMENT 'Waktu Expired',
+  PRIMARY KEY (`id_akses_login`),
+  KEY `login_to_akses` (`id_akses`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Data sesi login pengguna';
 
 -- --------------------------------------------------------
 
@@ -114,13 +119,13 @@ CREATE TABLE IF NOT EXISTS `akses_login` (
 
 DROP TABLE IF EXISTS `akses_referensi`;
 CREATE TABLE IF NOT EXISTS `akses_referensi` (
-  `id_akses_referensi` int NOT NULL AUTO_INCREMENT,
-  `uuid_akses_entitas` varchar(32) NOT NULL,
-  `id_akses_fitur` int NOT NULL,
+  `id_akses_referensi` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `uuid_akses_entitas` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
+  `id_akses_fitur` int UNSIGNED NOT NULL,
   PRIMARY KEY (`id_akses_referensi`),
   KEY `uuid_akses_entitas` (`uuid_akses_entitas`),
   KEY `id_akses_fitur` (`id_akses_fitur`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Menghubungkan entitas dengan fitur';
 
 -- --------------------------------------------------------
 
@@ -130,15 +135,15 @@ CREATE TABLE IF NOT EXISTS `akses_referensi` (
 
 DROP TABLE IF EXISTS `akses_validasi`;
 CREATE TABLE IF NOT EXISTS `akses_validasi` (
-  `id_akses_validasi` int NOT NULL AUTO_INCREMENT,
-  `id_akses` int NOT NULL,
-  `kode_rahasia` char(12) NOT NULL COMMENT '12 digit (md5)',
-  `datetime_creat` datetime NOT NULL,
-  `datetime_expired` datetime NOT NULL,
+  `id_akses_validasi` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id_akses` int UNSIGNED NOT NULL COMMENT 'ID kunci dari tabel akses',
+  `kode_rahasia` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Kode rahasia untuk validasi akses',
+  `datetime_creat` datetime NOT NULL COMMENT 'Waktu dibuat',
+  `datetime_expired` datetime NOT NULL COMMENT 'Waktu expired',
   `ussed` tinyint(1) NOT NULL COMMENT '1: Sudah digunakan\r\n0: Belum',
   PRIMARY KEY (`id_akses_validasi`),
   KEY `to_akses` (`id_akses`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COMMENT='Mencatat kode rahasia pada saat proses validasi akses';
 
 -- --------------------------------------------------------
 
@@ -148,14 +153,14 @@ CREATE TABLE IF NOT EXISTS `akses_validasi` (
 
 DROP TABLE IF EXISTS `api_raja_ongkir`;
 CREATE TABLE IF NOT EXISTS `api_raja_ongkir` (
-  `id_api_raja_ongkir` int NOT NULL AUTO_INCREMENT,
-  `base_url` varchar(255) NOT NULL,
-  `api_key` varchar(50) NOT NULL,
-  `password` varchar(50) NOT NULL,
-  `origin_id` int DEFAULT NULL,
-  `origin_label` varchar(255) DEFAULT NULL,
+  `id_api_raja_ongkir` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `base_url` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Base URL raja ongkir',
+  `api_key` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'API key dari raja ongkir',
+  `password` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'password raja ongkir',
+  `origin_id` int UNSIGNED DEFAULT NULL COMMENT 'ID asal pengiriman',
+  `origin_label` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT 'Lokasi asal pengiriman',
   PRIMARY KEY (`id_api_raja_ongkir`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COMMENT='Mencatat kredensial akses raja ongkir';
 
 -- --------------------------------------------------------
 
@@ -165,14 +170,14 @@ CREATE TABLE IF NOT EXISTS `api_raja_ongkir` (
 
 DROP TABLE IF EXISTS `api_session`;
 CREATE TABLE IF NOT EXISTS `api_session` (
-  `id_api_session` int NOT NULL AUTO_INCREMENT,
-  `id_setting_api_key` int NOT NULL,
-  `datetime_creat` datetime NOT NULL,
-  `datetime_expired` datetime NOT NULL,
-  `xtoken` char(36) NOT NULL,
+  `id_api_session` int UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Sesi akses API key',
+  `id_setting_api_key` int UNSIGNED NOT NULL COMMENT 'ID kunci tabel setting_api_key',
+  `datetime_creat` datetime NOT NULL COMMENT 'Waktu sesi dibuat',
+  `datetime_expired` datetime NOT NULL COMMENT 'Waktu sesi expired',
+  `xtoken` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Token sesi akses',
   PRIMARY KEY (`id_api_session`),
   KEY `id_setting_api_key` (`id_setting_api_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Mencatat sesi akses pada setting_api';
 
 -- --------------------------------------------------------
 
@@ -182,21 +187,21 @@ CREATE TABLE IF NOT EXISTS `api_session` (
 
 DROP TABLE IF EXISTS `barang`;
 CREATE TABLE IF NOT EXISTS `barang` (
-  `id_barang` int NOT NULL AUTO_INCREMENT,
-  `nama_barang` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `kategori` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `satuan` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `harga` int DEFAULT NULL,
-  `stok` int DEFAULT NULL,
+  `id_barang` int UNSIGNED NOT NULL AUTO_INCREMENT COMMENT 'ID Kunci barang',
+  `nama_barang` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'nama barang',
+  `kategori` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'kategori barang',
+  `satuan` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'satuan barang',
+  `harga` decimal(10,0) UNSIGNED DEFAULT NULL COMMENT 'Harga satuan barang',
+  `stok` decimal(10,0) UNSIGNED DEFAULT NULL COMMENT 'stok barang utama',
   `dimensi` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'Berat (Kg), Panjang, Lebar, Tinggi (cm)',
-  `deskripsi` text COLLATE utf8mb4_unicode_ci,
-  `foto` char(37) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `deskripsi` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci COMMENT 'Deskripsi produk',
+  `foto` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'Foto produk',
   `varian` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'nama_varian, harga, foto',
-  `marketplace` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin,
-  `datetime` datetime NOT NULL,
-  `updatetime` datetime NOT NULL,
+  `marketplace` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin COMMENT 'nama, url marketplace',
+  `datetime` datetime NOT NULL COMMENT 'waktu dibuat',
+  `updatetime` datetime NOT NULL COMMENT 'waktu diupdate',
   PRIMARY KEY (`id_barang`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Data master barang';
 
 -- --------------------------------------------------------
 
@@ -206,18 +211,18 @@ CREATE TABLE IF NOT EXISTS `barang` (
 
 DROP TABLE IF EXISTS `event`;
 CREATE TABLE IF NOT EXISTS `event` (
-  `id_event` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `id_event` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL,
   `tanggal_mulai` datetime NOT NULL COMMENT 'Y-m-d H:i',
   `tanggal_selesai` datetime NOT NULL COMMENT 'Y-m-d H:i',
   `mulai_pendaftaran` datetime NOT NULL COMMENT 'Y-m-d H:i',
   `selesai_pendaftaran` datetime NOT NULL COMMENT 'Y-m-d H:i',
-  `nama_event` varchar(100) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `keterangan` text COLLATE utf8mb4_unicode_ci NOT NULL,
-  `poster` varchar(37) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'image file',
-  `rute` varchar(37) COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'gpx file',
+  `nama_event` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Nama event',
+  `keterangan` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `poster` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'image file poster',
+  `rute` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT 'gpx file',
   `sertifikat` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'atribut setting sertifikat',
   PRIMARY KEY (`id_event`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Master data event';
 
 -- --------------------------------------------------------
 
@@ -227,11 +232,11 @@ CREATE TABLE IF NOT EXISTS `event` (
 
 DROP TABLE IF EXISTS `event_assesment`;
 CREATE TABLE IF NOT EXISTS `event_assesment` (
-  `id_event_assesment` int NOT NULL AUTO_INCREMENT,
-  `id_event_assesment_form` char(36) DEFAULT NULL,
-  `id_event_peserta` char(36) NOT NULL,
-  `assesment_value` text,
-  `status_assesment` text COMMENT '{\r\n  "status_assesment":"Valid/Pending/Refisi",\r\n  "komentar":"Perbaiki file yang anda upload"\r\n}',
+  `id_event_assesment` int UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id_event_assesment_form` char(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci DEFAULT NULL COMMENT 'ID Form',
+  `id_event_peserta` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'ID event peserta',
+  `assesment_value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci COMMENT 'Nilai jawaban peserta atas pertanyaan',
+  `status_assesment` json DEFAULT NULL COMMENT '{\r\n  "status_assesment":"Valid/Pending/Refisi",\r\n  "komentar":"Perbaiki file yang anda upload"\r\n}',
   PRIMARY KEY (`id_event_assesment`),
   KEY `id_event_peserta` (`id_event_peserta`),
   KEY `to_assesment_form` (`id_event_assesment_form`)
@@ -245,17 +250,17 @@ CREATE TABLE IF NOT EXISTS `event_assesment` (
 
 DROP TABLE IF EXISTS `event_assesment_form`;
 CREATE TABLE IF NOT EXISTS `event_assesment_form` (
-  `id_event_assesment_form` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `id_event` char(36) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `form_name` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Ex: Jenis Kelamin',
-  `form_type` varchar(13) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'text, textarea, checkbox, radio, select_option, file_foto, file_pdf',
-  `mandatori` char(6) COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'true, false',
+  `id_event_assesment_form` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'ID kunci form assesment',
+  `id_event` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL COMMENT 'ID kunci event',
+  `form_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Ex: Jenis Kelamin',
+  `form_type` varchar(13) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'text, textarea, checkbox, radio, select_option, file_foto, file_pdf',
+  `mandatori` char(6) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'true, false',
   `alternatif` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin COMMENT '[\r\n    {\r\n        "value": "L",\r\n        "display": "Laki-Laki"\r\n    },\r\n    {\r\n        "value": "P",\r\n        "display": "Perempuan"\r\n    }\r\n]',
-  `komentar` text COLLATE utf8mb4_unicode_ci,
-  `kategori_list` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  `komentar` text CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci COMMENT 'Komentar pada form',
+  `kategori_list` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL COMMENT 'Alternatif jawaban',
   PRIMARY KEY (`id_event_assesment_form`),
   KEY `id_event` (`id_event`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='data formulir assesment';
 
 -- --------------------------------------------------------
 
@@ -531,7 +536,7 @@ CREATE TABLE IF NOT EXISTS `member_lp_pass` (
 
 DROP TABLE IF EXISTS `setting_api_key`;
 CREATE TABLE IF NOT EXISTS `setting_api_key` (
-  `id_setting_api_key` int NOT NULL AUTO_INCREMENT,
+  `id_setting_api_key` int UNSIGNED NOT NULL AUTO_INCREMENT,
   `datetime_creat` datetime NOT NULL,
   `datetime_update` datetime NOT NULL,
   `title_api_key` varchar(50) NOT NULL,
@@ -907,8 +912,51 @@ CREATE TABLE IF NOT EXISTS `wilayah` (
 -- Constraints for table `akses_ijin`
 --
 ALTER TABLE `akses_ijin`
-  ADD CONSTRAINT `akses_ijin_ibfk_1` FOREIGN KEY (`id_akses`) REFERENCES `akses` (`id_akses`) ON DELETE CASCADE ON UPDATE CASCADE,
-  ADD CONSTRAINT `akses_ijin_ibfk_2` FOREIGN KEY (`id_akses_fitur`) REFERENCES `akses_fitur` (`id_akses_fitur`) ON DELETE CASCADE ON UPDATE CASCADE;
+  ADD CONSTRAINT `ijin_to_akses` FOREIGN KEY (`id_akses`) REFERENCES `akses` (`id_akses`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `ijin_to_fitur` FOREIGN KEY (`id_akses_fitur`) REFERENCES `akses_fitur` (`id_akses_fitur`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Constraints for table `akses_login`
+--
+ALTER TABLE `akses_login`
+  ADD CONSTRAINT `login_to_akses` FOREIGN KEY (`id_akses`) REFERENCES `akses` (`id_akses`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Constraints for table `akses_referensi`
+--
+ALTER TABLE `akses_referensi`
+  ADD CONSTRAINT `referensi_to_entitas` FOREIGN KEY (`uuid_akses_entitas`) REFERENCES `akses_entitas` (`uuid_akses_entitas`) ON DELETE CASCADE ON UPDATE CASCADE,
+  ADD CONSTRAINT `referensi_to_fitur` FOREIGN KEY (`id_akses_fitur`) REFERENCES `akses_fitur` (`id_akses_fitur`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Constraints for table `akses_validasi`
+--
+ALTER TABLE `akses_validasi`
+  ADD CONSTRAINT `validasi_to_akses` FOREIGN KEY (`id_akses`) REFERENCES `akses` (`id_akses`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Constraints for table `api_session`
+--
+ALTER TABLE `api_session`
+  ADD CONSTRAINT `api_session_to_setting_api` FOREIGN KEY (`id_setting_api_key`) REFERENCES `setting_api_key` (`id_setting_api_key`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Constraints for table `event_assesment`
+--
+ALTER TABLE `event_assesment`
+  ADD CONSTRAINT `assesment_to_form` FOREIGN KEY (`id_event_assesment_form`) REFERENCES `event_assesment_form` (`id_event_assesment_form`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Constraints for table `event_assesment_form`
+--
+ALTER TABLE `event_assesment_form`
+  ADD CONSTRAINT `assesment_form_to_event` FOREIGN KEY (`id_event`) REFERENCES `event` (`id_event`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+--
+-- Constraints for table `member_login`
+--
+ALTER TABLE `member_login`
+  ADD CONSTRAINT `member_login_to_member` FOREIGN KEY (`id_member`) REFERENCES `member` (`id_member`) ON DELETE CASCADE ON UPDATE CASCADE;
 COMMIT;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;

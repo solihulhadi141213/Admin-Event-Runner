@@ -10,12 +10,10 @@
             <div class="col-md-12">
                 <?php
                     echo '<div class="alert alert-warning alert-dismissible fade show" role="alert">';
-                    echo '  <small>';
-                    echo '      <code class="text-dark">';
-                    echo '          Halaman entitias akses berfungsi untuk membagi pengguna menjadi beberapa level yang memiliki hak dan kewenangan terhadap fitur aplikasi yang berbeda-beda antar satu dengan yang lainnya.';
+                    echo '  <small class="text-muted">';
+                    echo '      Halaman entitias akses berfungsi untuk membagi pengguna menjadi beberapa level yang memiliki hak dan kewenangan terhadap fitur aplikasi yang berbeda-beda antar satu dengan yang lainnya.';
                     echo '          Dengan pembagian entitias akses ini dapat mempermudah anda dalam memonitoring pengguna apikasi yang dibagi dalam beberapa kelompok.';
                     echo '          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>';
-                    echo '      </code>';
                     echo '  </small>';
                     echo '</div>';
                 ?>

@@ -106,11 +106,14 @@
                             <input type="text" class="form-control" name="kategori" id="kategori" list="ListKategori">
                             <datalist id="ListKategori">
                                 <?php
-                                    $query = mysqli_query($Conn, "SELECT DISTINCT kategori FROM akses_fitur ORDER BY kategori ASC");
-                                    while ($data = mysqli_fetch_array($query)) {
+                                    $stmtKategori=$Conn->prepare("SELECT DISTINCT kategori FROM akses_fitur ORDER BY kategori ASC");
+                                    $stmtKategori->execute();
+                                    $ResultKategori=$stmtKategori->get_result();
+                                    while ($data = mysqli_fetch_array($ResultKategori)) {
                                         $kategori= $data['kategori'];
                                         echo '<option value="'.$kategori.'">';
                                     }
+                                    $stmtKategori->close();
                                 ?>
                             </datalist>
                         </div>

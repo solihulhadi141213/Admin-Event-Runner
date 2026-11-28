@@ -5,15 +5,27 @@
     include "../../_Config/Session.php";
     date_default_timezone_set("Asia/Jakarta");
     $now=date('Y-m-d H:i:s');
+
     //Validasi uuid_akses_entitas tidak boleh kosong
     if(empty($_POST['uuid_akses_entitas'])){
-        echo '<code class="text-danger">ID Akses Entitias Tidak Boleh Kosong</code>';
+        echo '<small class="text-danger">ID Akses Entitias Tidak Boleh Kosong</small>';
     }else{
         $uuid_akses_entitas=$_POST['uuid_akses_entitas'];
         $uuid_akses_entitas=validateAndSanitizeInput($uuid_akses_entitas);
-        $HapusEntitias = mysqli_query($Conn, "DELETE FROM akses_entitas WHERE uuid_akses_entitas='$uuid_akses_entitas'") or die(mysqli_error($Conn));
+
+        //Hapus entitias menggunakan prepared statement
+        $stmtHapus=$Conn->prepare("DELETE FROM akses_entitas WHERE uuid_akses_entitas = ?");
+        $stmtHapus->bind_param("s", $uuid_akses_entitas);
+        $HapusEntitias = $stmtHapus->execute();
+        $stmtHapus->close();
+
         if($HapusEntitias){
-            $HapusReferensi = mysqli_query($Conn, "DELETE FROM akses_referensi WHERE uuid_akses_entitas='$uuid_akses_entitas'") or die(mysqli_error($Conn));
+            //Hapus semua referensi yang terkait menggunakan prepared statement
+            $stmtHapusRef=$Conn->prepare("DELETE FROM akses_referensi WHERE uuid_akses_entitas = ?");
+            $stmtHapusRef->bind_param("s", $uuid_akses_entitas);
+            $HapusReferensi = $stmtHapusRef->execute();
+            $stmtHapusRef->close();
+
             if($HapusReferensi){
                 $kategori_log="Entitas Akses";
                 $deskripsi_log="Hapus Entitas Akses";

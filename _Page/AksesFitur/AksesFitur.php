@@ -10,12 +10,10 @@
             <div class="col-md-12">
                 <?php
                     echo '<div class="alert alert-warning border-1 alert-dismissible fade show" role="alert">';
-                    echo '  <small class="credit">';
-                    echo '      <code class="text-dark">';
+                    echo '  <small class="credit text-muted">';
                     echo '          Berikut ini adalah halaman pengelolaan data fitur aplikasi yang digunakan oleh pengembang untuk memetakan ijin akses setiap pengguna pada halaman dan modul aplikasi.';
                     echo '          Penting untuk diketahui bahwa mengubah data pada halaman ini, akan merubah aturan khusus pada fitur yang digunakan.';
                     echo '          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>';
-                    echo '      </code>';
                     echo '  </small>';
                     echo '</div>';
                 ?>

@@ -8,9 +8,9 @@
     if(empty($SessionIdAkses)){
         echo '<div class="card">';
         echo '  <div class="card-body text-center">';
-        echo '      <code class="text-danger">';
+        echo '      <small class="text-muted">';
         echo '          Sesi akses sudah berakhir, silahkan login ulang!';
-        echo '      </code>';
+        echo '      </small>';
         echo '  </div>';
         echo '</div>';
     }else{
@@ -58,17 +58,45 @@
             $page="1";
             $posisi = 0;
         }
+        //Whitelist kolom yang diperbolehkan untuk mencegah SQL injection
+        $allowedColumns=['kategori','nama','kode','keterangan'];
+        $safeSearchBy=in_array($keyword_by, $allowedColumns) ? $keyword_by : 'nama';
+        $allowedOrder=['kategori','nama','kode','keterangan','id_akses_fitur'];
+        $safeOrder=in_array($OrderBy, $allowedOrder) ? $OrderBy : 'id_akses_fitur';
+        $allowedShort=['ASC','DESC'];
+        $safeShort=in_array($ShortBy, $allowedShort) ? $ShortBy : 'DESC';
+
         if(empty($keyword_by)){
             if(empty($keyword)){
-                $jml_data = mysqli_num_rows(mysqli_query($Conn, "SELECT id_akses_fitur FROM akses_fitur"));
+                $stmtJml=$Conn->prepare("SELECT id_akses_fitur FROM akses_fitur");
+                $stmtJml->execute();
+                $ResultJml=$stmtJml->get_result();
+                $jml_data=$ResultJml->num_rows;
+                $stmtJml->close();
             }else{
-                $jml_data = mysqli_num_rows(mysqli_query($Conn, "SELECT id_akses_fitur FROM akses_fitur WHERE kategori like '%$keyword%' OR nama like '%$keyword%' OR kode like '%$keyword%' OR keterangan like '%$keyword%'"));
+                $stmtJml=$Conn->prepare("SELECT id_akses_fitur FROM akses_fitur WHERE kategori LIKE ? OR nama LIKE ? OR kode LIKE ? OR keterangan LIKE ?");
+                $likeKeyword="%".$keyword."%";
+                $stmtJml->bind_param("ssss", $likeKeyword, $likeKeyword, $likeKeyword, $likeKeyword);
+                $stmtJml->execute();
+                $ResultJml=$stmtJml->get_result();
+                $jml_data=$ResultJml->num_rows;
+                $stmtJml->close();
             }
         }else{
             if(empty($keyword)){
-                $jml_data = mysqli_num_rows(mysqli_query($Conn, "SELECT id_akses_fitur FROM akses_fitur"));
+                $stmtJml=$Conn->prepare("SELECT id_akses_fitur FROM akses_fitur");
+                $stmtJml->execute();
+                $ResultJml=$stmtJml->get_result();
+                $jml_data=$ResultJml->num_rows;
+                $stmtJml->close();
             }else{
-                $jml_data = mysqli_num_rows(mysqli_query($Conn, "SELECT id_akses_fitur FROM akses_fitur WHERE $keyword_by like '%$keyword%'"));
+                $stmtJml=$Conn->prepare("SELECT id_akses_fitur FROM akses_fitur WHERE $safeSearchBy LIKE ?");
+                $likeKeyword="%".$keyword."%";
+                $stmtJml->bind_param("s", $likeKeyword);
+                $stmtJml->execute();
+                $ResultJml=$stmtJml->get_result();
+                $jml_data=$ResultJml->num_rows;
+                $stmtJml->close();
             }
         }
         //Mengatur Halaman
@@ -104,9 +132,9 @@
         if(empty($jml_data)){
             echo '<div class="card">';
             echo '  <div class="card-body text-center">';
-            echo '      <code class="text-danger">';
+            echo '      <small class="text-muted">';
             echo '          Tidak Ada Data Fitur Yang Dapat Ditampilkan';
-            echo '      </code>';
+            echo '      </small>';
             echo '  </div>';
             echo '</div>';
         }else{
@@ -114,18 +142,32 @@
             //KONDISI PENGATURAN MASING FILTER
             if(empty($keyword_by)){
                 if(empty($keyword)){
-                    $query = mysqli_query($Conn, "SELECT*FROM akses_fitur ORDER BY $OrderBy $ShortBy LIMIT $posisi, $batas");
+                    $stmtQuery=$Conn->prepare("SELECT*FROM akses_fitur ORDER BY $safeOrder $safeShort LIMIT ?, ?");
+                    $stmtQuery->bind_param("ii", $posisi, $batas);
+                    $stmtQuery->execute();
+                    $query_result=$stmtQuery->get_result();
                 }else{
-                    $query = mysqli_query($Conn, "SELECT*FROM akses_fitur WHERE kategori like '%$keyword%' OR nama like '%$keyword%' OR kode like '%$keyword%' OR keterangan like '%$keyword%' ORDER BY $OrderBy $ShortBy LIMIT $posisi, $batas");
+                    $stmtQuery=$Conn->prepare("SELECT*FROM akses_fitur WHERE kategori LIKE ? OR nama LIKE ? OR kode LIKE ? OR keterangan LIKE ? ORDER BY $safeOrder $safeShort LIMIT ?, ?");
+                    $likeKeyword="%".$keyword."%";
+                    $stmtQuery->bind_param("ssssii", $likeKeyword, $likeKeyword, $likeKeyword, $likeKeyword, $posisi, $batas);
+                    $stmtQuery->execute();
+                    $query_result=$stmtQuery->get_result();
                 }
             }else{
                 if(empty($keyword)){
-                    $query = mysqli_query($Conn, "SELECT*FROM akses_fitur ORDER BY $OrderBy $ShortBy LIMIT $posisi, $batas");
+                    $stmtQuery=$Conn->prepare("SELECT*FROM akses_fitur ORDER BY $safeOrder $safeShort LIMIT ?, ?");
+                    $stmtQuery->bind_param("ii", $posisi, $batas);
+                    $stmtQuery->execute();
+                    $query_result=$stmtQuery->get_result();
                 }else{
-                    $query = mysqli_query($Conn, "SELECT*FROM akses_fitur WHERE $keyword_by like '%$keyword%' ORDER BY $OrderBy $ShortBy LIMIT $posisi, $batas");
+                    $stmtQuery=$Conn->prepare("SELECT*FROM akses_fitur WHERE $safeSearchBy LIKE ? ORDER BY $safeOrder $safeShort LIMIT ?, ?");
+                    $likeKeyword="%".$keyword."%";
+                    $stmtQuery->bind_param("sii", $likeKeyword, $posisi, $batas);
+                    $stmtQuery->execute();
+                    $query_result=$stmtQuery->get_result();
                 }
             }
-            while ($data = mysqli_fetch_array($query)) {
+            while ($data = mysqli_fetch_array($query_result)) {
                 $id_akses_fitur= $data['id_akses_fitur'];
                 $kategori= $data['kategori'];
                 $nama= $data['nama'];
@@ -172,12 +214,12 @@
                                 <ul>
                                     <li>
                                         <small>
-                                            Kategori : <code class="text text-grayish"><?php echo $kategori; ?></code>
+                                            Kategori : <small class="text-muted"><?php echo $kategori; ?></small>
                                         </small>
                                     </li>
                                     <li>
                                         <small>
-                                            Kode : <code class="text text-grayish"><?php echo $kode; ?></code>
+                                            Kode : <small class="text-muted"><?php echo $kode; ?></small>
                                         </small>
                                     </li>
                                 </ul>

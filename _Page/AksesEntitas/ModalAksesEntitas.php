@@ -91,6 +91,7 @@
         </div>
     </div>
 </div>
+
 <div class="modal fade" id="ModalTambahAksesEntitas" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
@@ -102,108 +103,121 @@
                 <div class="modal-body">
                     <div class="row mb-3">
                         <div class="col-md-3">
-                            <label for="akses">Nama Entitias</label>
+                            <label for="akses">Nama Entitas <span class="text-danger">*</span></label>
                         </div>
                         <div class="col-md-9">
                             <div class="input-group">
-                                <span class="input-group-text" id="inputGroupPrepend">
-                                    <small>
-                                        <code class="text text-dark" id="akses_length">0/20</code>
-                                    </small>
+                                <span class="input-group-text">
+                                    <small class="text-muted" id="akses_length">0/20</small>
                                 </span>
-                                <input type="text" class="form-control" name="akses" id="akses">
+                                <input type="text" class="form-control" name="akses" id="akses" maxlength="255" autofocus>
                             </div>
-                            <small>
-                                <code class="text text-grayish">
-                                    Nama level akses, unit kerja atau bisa diisi dengan nama jabatan.
-                                </code>
+                            <small class="text-muted">
+                                Nama level akses, unit kerja atau bisa diisi dengan nama jabatan.
                             </small>
                         </div>
                     </div>
                     <div class="row mb-3">
                         <div class="col-md-3">
-                            <label for="keterangan">Keterangan</label>
+                            <label for="keterangan">Keterangan <span class="text-danger">*</span></label>
                         </div>
                         <div class="col-md-9">
                             <div class="input-group">
-                                <span class="input-group-text" id="inputGroupPrepend">
-                                    <small>
-                                        <code class="text text-dark" id="keterangan_length">0/200</code>
-                                    </small>
+                                <span class="input-group-text">
+                                    <small class="text-muted" id="keterangan_length">0/200</small>
                                 </span>
                                 <input type="text" class="form-control" name="keterangan" id="keterangan">
                             </div>
-                            <small>
-                                <code class="text text-grayish">
-                                    Gambaran umum tugas dan fungsi entitas tersebut.
-                                </code>
+                            <small class="text-muted">
+                                Gambaran umum tugas dan fungsi entitas tersebut.
                             </small>
                         </div>
                     </div>
                     <div class="row mb-4">
-                        <div class="col-md-3 mb-3">
-                            Ijin Akses
+                        <div class="col-md-12 mb-2">
+                            <label class="form-label mb-0">Ijin Akses</label>
                         </div>
                         <div class="col-md-12">
                             <?php
-                                //Tampilkan Kategori Ijin Akses
-                                $jml_data = mysqli_num_rows(mysqli_query($Conn, "SELECT*FROM akses_fitur"));
-                                if(empty($jml_data)){
-                                    echo '<div class="row">';
-                                    echo '  <div class="col-md-12 text-center text-danger">';
-                                    echo '      <smal>';
-                                    echo '          <code cass="text-danger">';
-                                    echo '              Belum Ada Data Akses Yang Dibuat';
-                                    echo '          </code>';
-                                    echo '      </smal>';
+                            // Cek apakah ada data fitur akses
+                            $stmtJml = $Conn->prepare("SELECT id_akses_fitur FROM akses_fitur LIMIT 1");
+                            $stmtJml->execute();
+                            $resultJml = $stmtJml->get_result();
+                            $adaFitur = ($resultJml && $resultJml->num_rows > 0);
+                            $stmtJml->close();
+
+                            if (!$adaFitur) {
+                                echo '<div class="row">';
+                                echo '  <div class="col-md-12 text-center">';
+                                echo '      <small class="text-danger">Belum Ada Data Fitur Akses Yang Dibuat</small>';
+                                echo '  </div>';
+                                echo '</div>';
+                            } else {
+                                echo '<div class="accordion" id="accordionExample">';
+                                $no_kategori = 1;
+
+                                $stmtKategoriFitur = $Conn->prepare("SELECT DISTINCT kategori FROM akses_fitur WHERE kategori IS NOT NULL AND kategori != '' ORDER BY kategori ASC");
+                                $stmtKategoriFitur->execute();
+                                $qryKategoriFitur = $stmtKategoriFitur->get_result();
+
+                                $stmtFitur = $Conn->prepare("SELECT id_akses_fitur, kode, nama, kategori, keterangan FROM akses_fitur WHERE kategori = ? ORDER BY nama ASC");
+
+                                while ($dataKategori = $qryKategoriFitur->fetch_assoc()) {
+                                    $kategoriRaw = (string) $dataKategori['kategori'];
+                                    $kategoriSafe = htmlspecialchars($kategoriRaw, ENT_QUOTES, 'UTF-8');
+
+                                    echo '<div class="accordion-item">';
+                                    echo '  <h2 class="accordion-header" id="heading' . $no_kategori . '">';
+                                    echo '      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse' . $no_kategori . '" aria-expanded="false" aria-controls="collapse' . $no_kategori . '">';
+                                    echo '          <small class="fw-semibold">' . $no_kategori . '. ' . $kategoriSafe . '</small>';
+                                    echo '      </button>';
+                                    echo '  </h2>';
+                                    echo '  <div id="collapse' . $no_kategori . '" class="accordion-collapse collapse" aria-labelledby="heading' . $no_kategori . '" data-bs-parent="#accordionExample">';
+                                    echo '      <div class="accordion-body">';
+                                    echo '          <div class="form-check mb-2">';
+                                    echo '              <input type="checkbox" class="form-check-input KelasKategori" id="IdKategori' . $no_kategori . '" value="' . $no_kategori . '">';
+                                    echo '              <label class="form-check-label" for="IdKategori' . $no_kategori . '"><small class="fw-semibold">Pilih Semua</small></label>';
+                                    echo '          </div>';
+                                    echo '          <ul class="list-unstyled ms-3 mb-0">';
+
+                                    $stmtFitur->bind_param("s", $kategoriRaw);
+                                    $stmtFitur->execute();
+                                    $qryFitur = $stmtFitur->get_result();
+
+                                    while ($dataFitur = $qryFitur->fetch_assoc()) {
+                                        $idAksesFitur = (int) $dataFitur['id_akses_fitur'];
+                                        $namaSafe = htmlspecialchars((string) $dataFitur['nama'], ENT_QUOTES, 'UTF-8');
+                                        $keteranganSafe = htmlspecialchars((string) $dataFitur['keterangan'], ENT_QUOTES, 'UTF-8');
+                                        $kodeSafe = htmlspecialchars((string) $dataFitur['kode'], ENT_QUOTES, 'UTF-8');
+
+                                        echo '<li class="mb-1">';
+                                        echo '  <div class="form-check">';
+                                        echo '      <input type="checkbox" name="rules[]" class="form-check-input ListFitur" data-kategori="' . $no_kategori . '" kategori="' . $no_kategori . '" id="IdFitur' . $idAksesFitur . '" value="' . $idAksesFitur . '">';
+                                        echo '      <label class="form-check-label" for="IdFitur' . $idAksesFitur . '" title="' . $keteranganSafe . '">';
+                                        echo '          <small class="text-muted">' . $namaSafe . ' <span class="text-secondary">(' . $kodeSafe . ')</span></small>';
+                                        echo '      </label>';
+                                        echo '  </div>';
+                                        echo '</li>';
+                                    }
+
+                                    echo '          </ul>';
+                                    echo '      </div>';
                                     echo '  </div>';
                                     echo '</div>';
-                                }else{
-                                    echo '<div class="accordion" id="accordionExample">';
-                                    $no_kategori=1;
-                                    $QryKategoriFitur = mysqli_query($Conn, "SELECT DISTINCT kategori FROM akses_fitur ORDER BY kategori ASC");
-                                    while ($DataKategori = mysqli_fetch_array($QryKategoriFitur)) {
-                                        $kategori= $DataKategori['kategori'];
-                                        echo '<div class="accordion-item">';
-                                        echo '  <h2 class="accordion-header" id="heading'.$no_kategori.'">';
-                                        echo '      <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse'.$no_kategori.'" aria-expanded="false" aria-controls="collapse'.$no_kategori.'">';
-                                        echo '          <small class="credit">'.$no_kategori.'. '.$kategori.'</small>';
-                                        echo '      </button>';
-                                        echo '  </h2>';
-                                        echo '  <div id="collapse'.$no_kategori.'" class="accordion-collapse collapse" aria-labelledby="heading'.$no_kategori.'" data-bs-parent="#accordionExample" style="">';
-                                        echo '      <div class="accordion-body">';
-                                        echo '          <input type="checkbox" class="KelasKategori" id="IdKategori'.$no_kategori.'" value="'.$no_kategori.'">';
-                                        echo '          <label for="IdKategori'.$no_kategori.'"><small class="credit">Pilih Semua</small></label>';
-                                        echo '          <ul class="">';
-                                                            $no_fitur=1;
-                                                            $QryFitur = mysqli_query($Conn, "SELECT * FROM akses_fitur WHERE kategori='$kategori' ORDER BY nama ASC");
-                                                            while ($DataFitur = mysqli_fetch_array($QryFitur)) {
-                                                                $id_akses_fitur= $DataFitur['id_akses_fitur'];
-                                                                $nama= $DataFitur['nama'];
-                                                                $keterangan= $DataFitur['keterangan'];
-                                                                $kode= $DataFitur['kode'];
-                                                                echo '<li class="">';
-                                                                echo '  <div cass="row">';
-                                                                echo '      <div cass="col-md-12">';
-                                                                echo '          <input type="checkbox" name="rules[]" class="ListFitur" kategori="'.$no_kategori.'" id="IdFitur'.$id_akses_fitur.'" value="'.$id_akses_fitur.'">';
-                                                                echo '          <label for="IdFitur'.$id_akses_fitur.'" title="'.$keterangan.'"><smal><code class="text text-grayish">'.$nama.'</code></smal></label>';
-                                                                echo '      </div>';
-                                                                echo '  </div>';
-                                                                echo '</li>';
-                                                            }
-                                        echo '          </ul>';
-                                        echo '      </div>';
-                                        echo '  </div>';
-                                        echo '</div>';
-                                        $no_kategori++;
-                                    }
-                                    echo '</div>';
+                                    $no_kategori++;
                                 }
+
+                                $stmtFitur->close();
+                                $stmtKategoriFitur->close();
+                                echo '</div>';
+                            }
                             ?>
                         </div>
                     </div>
                     <div class="row mb-3">
-                        <div class="col-md-12 text-center" id="NotifikasiTambahAksesEntitias"></div>
+                        <div class="col-md-12 text-center" id="NotifikasiTambahAksesEntitas">
+                            <!-- Loading proses akan tampil disini -->
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -218,7 +232,8 @@
         </div>
     </div>
 </div>
-<div class="modal fade" id="ModalDetailEntitias" tabindex="-1">
+
+<div class="modal fade" id="ModalDetailEntitas" tabindex="-1">
     <div class="modal-dialog modal-md">
         <div class="modal-content">
             <div class="modal-header">
@@ -229,9 +244,7 @@
             </div>
             <div class="modal-body">
                 <div class="row">
-                    <div class="col-md-12" id="FormDetailEntitias">
-                        
-                    </div>
+                    <div class="col-md-12" id="FormDetailEntitas"></div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -242,24 +255,21 @@
         </div>
     </div>
 </div>
+
 <div class="modal fade" id="ModalHapusAksesEntitas" tabindex="-1">
     <div class="modal-dialog modal-md">
         <div class="modal-content">
             <form action="javascript:void(0);" id="ProsesHapusAksesEntitas" autocomplete="off">
                 <div class="modal-header">
-                    <h5 class="modal-title text-dark"><i class="bi bi-trash"></i> Hapus AksesEntitas</h5>
+                    <h5 class="modal-title text-dark"><i class="bi bi-trash"></i> Hapus Akses Entitas</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-md-12" id="FormHapusAksesEntitas">
-                            
-                        </div>
+                        <div class="col-md-12" id="FormHapusAksesEntitas"></div>
                     </div>
                     <div class="row">
-                        <div class="col-md-12 text-center" id="NotifikasiHapusAksesEntitas">
-                            
-                        </div>
+                        <div class="col-md-12 text-center" id="NotifikasiHapusAksesEntitas"></div>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -274,24 +284,21 @@
         </div>
     </div>
 </div>
+
 <div class="modal fade" id="ModalEditAksesEntitas" tabindex="-1">
     <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <form action="javascript:void(0);" id="ProsesEditAksesEntitas" autocomplete="off">
                 <div class="modal-header">
-                    <h5 class="modal-title text-dark"><i class="bi bi-pencil"></i> Edit AksesEntitas</h5>
+                    <h5 class="modal-title text-dark"><i class="bi bi-pencil"></i> Edit Akses Entitas</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="row">
-                        <div class="col-md-12" id="FormEditAksesEntitas">
-                            
-                        </div>
+                        <div class="col-md-12" id="FormEditAksesEntitas"></div>
                     </div>
                     <div class="row">
-                        <div class="col-md-12" id="NotifikasiEditAksesEntitas">
-                            
-                        </div>
+                        <div class="col-md-12" id="NotifikasiEditAksesEntitas"></div>
                     </div>
                 </div>
                 <div class="modal-footer">

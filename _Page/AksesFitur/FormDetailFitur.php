@@ -7,11 +7,9 @@
         echo '<div class="row mb-3">';
         echo '  <div class="col-md-12">';
         echo '      <div class="alert alert-warning border-1 alert-dismissible fade show" role="alert">';
-        echo '          <small class="credit">';
-        echo '              <code class="text-dark">';
-        echo '                  Sesi Akses Sudah Berakhir, Silahkan Login Uang!';
-        echo '              </code>';
-        echo '          </small>';
+        echo '          <small class="credit text-muted">';
+        echo '                  Sesi Akses Sudah Berakhir, Silahkan Login Ulang!';
+        echo '              </small>';
         echo '      </div>';
         echo '  </div>';
         echo '</div>';
@@ -21,9 +19,9 @@
             echo '  <div class="col-md-12">';
             echo '      <div class="alert alert-warning border-1 alert-dismissible fade show" role="alert">';
             echo '          <small class="credit">';
-            echo '              <code class="text-dark">';
+            echo '              <small class="text-muted">';
             echo '                  ID Fitur Tidak Bisa Ditangkap Oleh Sistem!';
-            echo '              </code>';
+            echo '              </small>';
             echo '          </small>';
             echo '      </div>';
             echo '  </div>';
@@ -34,14 +32,19 @@
             $KategoriFitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'kategori');
             $KodeFitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'kode');
             $KeteranganFitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'keterangan');
-            //Hitung Jumlah Pengguna
-            $JumlahPengguna =mysqli_num_rows(mysqli_query($Conn, "SELECT id_akses FROM akses_ijin WHERE id_akses_fitur='$id_akses_fitur'"));
+            //Hitung Jumlah Pengguna menggunakan prepared statement
+            $stmtJmlPengguna=$Conn->prepare("SELECT id_akses FROM akses_ijin WHERE id_akses_fitur = ?");
+            $stmtJmlPengguna->bind_param("s", $id_akses_fitur);
+            $stmtJmlPengguna->execute();
+            $ResultJmlPengguna=$stmtJmlPengguna->get_result();
+            $JumlahPengguna=$ResultJmlPengguna->num_rows;
+            $stmtJmlPengguna->close();
 ?>
         <div class="row mb-3">
             <div class="col col-md-4"><small>Nama Fitur</small></div>
             <div class="col col-md-8">
                 <small>
-                    <code class="text text-grayish"><?php echo $NamaFitur; ?></code>
+                    <small class="text-muted"><?php echo $NamaFitur; ?></small>
                 </small>
             </div>
         </div>
@@ -49,7 +52,7 @@
             <div class="col col-md-4"><small>Kategori</small></div>
             <div class="col col-md-8">
                 <small>
-                    <code class="text text-grayish"><?php echo $KategoriFitur; ?></code>
+                    <small class="text-muted"><?php echo $KategoriFitur; ?></small>
                 </small>
             </div>
         </div>
@@ -57,7 +60,7 @@
             <div class="col col-md-4"><small>Kode</small></div>
             <div class="col col-md-8">
                 <small>
-                    <code class="text text-grayish"><?php echo $KodeFitur; ?></code>
+                    <small class="text-muted"><?php echo $KodeFitur; ?></small>
                 </small>
             </div>
         </div>
@@ -65,7 +68,7 @@
             <div class="col col-md-4"><small>Keterangan</small></div>
             <div class="col col-md-8">
                 <small>
-                    <code class="text text-grayish"><?php echo $KeteranganFitur; ?></code>
+                    <small class="text-muted"><?php echo $KeteranganFitur; ?></small>
                 </small>
             </div>
         </div>
@@ -73,7 +76,7 @@
             <div class="col col-md-4"><small>User/Pengguna</small></div>
             <div class="col col-md-8">
                 <small>
-                    <code class="text text-grayish"><?php echo "$JumlahPengguna Orang"; ?></code>
+                    <small class="text-muted"><?php echo "$JumlahPengguna Orang"; ?></small>
                 </small>
             </div>
         </div>

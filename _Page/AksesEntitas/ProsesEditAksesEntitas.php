@@ -5,30 +5,31 @@
     include "../../_Config/Session.php";
     date_default_timezone_set("Asia/Jakarta");
     $now=date('Y-m-d H:i:s');
+
     //Validasi uuid_akses_entitas tidak boleh kosong
     if(empty($_POST['uuid_akses_entitas'])){
-        echo '<code class="text-danger">ID Akses Entitias Tidak Boleh Kosong</code>';
+        echo '<small class="text-danger">ID Akses Entitias Tidak Boleh Kosong</small>';
     }else{
         //Validasi akses tidak boleh kosong
         if(empty($_POST['akses'])){
-            echo '<code class="text-danger">Nama Entitas Akses Tidak Boleh Kosong</code>';
+            echo '<small class="text-danger">Nama Entitas Akses Tidak Boleh Kosong</small>';
         }else{
             //Validasi keterangan tidak boleh kosong
             if(empty($_POST['keterangan'])){
-                echo '<code class="text-danger">Setidaknya anda harus menulis keterangan mengenai entitias yang anda buat</code>';
+                echo '<small class="text-danger">Setidaknya anda harus menulis keterangan mengenai entitias yang anda buat</small>';
             }else{
-                //Validasi class_label tidak boleh kosong
+                //Validasi rules tidak boleh kosong
                 if(empty($_POST['rules'])){
-                    echo '<code class="text-danger">Fitur Entitas Tidak Boleh Kosong</code>';
+                    echo '<small class="text-danger">Fitur Entitas Tidak Boleh Kosong</small>';
                 }else{
-                    //Validasi nama akses tidak boleh lebih dari 20 karakter
+                    //Validasi panjang nama akses maksimal 20 karakter
                     $JumlahKarakterTitle=strlen($_POST['akses']);
                     $JumlahKarakterKeterangan=strlen($_POST['keterangan']);
                     if($JumlahKarakterTitle>20){
-                        echo '<code class="text-danger">Nama Entitas Akses Tidak Boleh Lebih Dari 20 Karakter</code>';
+                        echo '<small class="text-danger">Nama Entitas Akses Tidak Boleh Lebih Dari 20 Karakter</small>';
                     }else{
                         if($JumlahKarakterKeterangan>200){
-                            echo '<code class="text-danger">Keterangan Entitas Akses Tidak Boleh Lebih Dari 200 Karakter</code>';
+                            echo '<small class="text-danger">Keterangan Entitas Akses Tidak Boleh Lebih Dari 200 Karakter</small>';
                         }else{
                             $uuid_akses_entitas=$_POST['uuid_akses_entitas'];
                             $akses=$_POST['akses'];
@@ -40,37 +41,35 @@
                             $keterangan=validateAndSanitizeInput($keterangan);
                             $jumlah_standar_fitur=count($standar_fitur);
                             if(empty($jumlah_standar_fitur)){
-                                echo '<code class="text-danger">Ijin Akses Entitas Tidak Boleh Kosong</code>';
+                                echo '<small class="text-danger">Ijin Akses Entitas Tidak Boleh Kosong</small>';
                             }else{
-                                //Simpan Ke database akses_entitias
-                                $UpdateEntitias = mysqli_query($Conn,"UPDATE akses_entitas SET 
-                                    akses='$akses',
-                                    keterangan='$keterangan'
-                                WHERE uuid_akses_entitas='$uuid_akses_entitas'") or die(mysqli_error($Conn)); 
+                                //Simpan Ke database akses_entitas menggunakan prepared statement
+                                $stmtUpdate=$Conn->prepare("UPDATE akses_entitas SET 
+                                    akses = ?,
+                                    keterangan = ?
+                                WHERE uuid_akses_entitas = ?");
+                                $stmtUpdate->bind_param("sss", $akses, $keterangan, $uuid_akses_entitas);
+                                $UpdateEntitias = $stmtUpdate->execute();
+                                $stmtUpdate->close();
                                 if($UpdateEntitias){
-                                    //Hapus Semua referensi
-                                    $HapusReferensi = mysqli_query($Conn, "DELETE FROM akses_referensi WHERE uuid_akses_entitas='$uuid_akses_entitas'") or die(mysqli_error($Conn));
+                                    //Hapus Semua referensi menggunakan prepared statement
+                                    $stmtDelete=$Conn->prepare("DELETE FROM akses_referensi WHERE uuid_akses_entitas = ?");
+                                    $stmtDelete->bind_param("s", $uuid_akses_entitas);
+                                    $HapusReferensi = $stmtDelete->execute();
+                                    $stmtDelete->close();
                                     if($HapusReferensi){
-                                        //Input ke akses_referensi
+                                        //Input ke akses_referensi menggunakan prepared statement
                                         $JumlahYangBerhasil =0;
                                         foreach($standar_fitur as $id_akses_fitur) {
-                                            //Buka Kode Fitur
-                                            $kode=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'kode');
-                                            $nama=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'nama');
-                                            $kategori=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'kategori');
-                                            //Simpan Ke Database
-                                            $entry2="INSERT INTO akses_referensi (
+                                            $stmtRef=$Conn->prepare("INSERT INTO akses_referensi (
                                                 uuid_akses_entitas,
                                                 id_akses_fitur
-                                            ) VALUES (
-                                                '$uuid_akses_entitas',
-                                                '$id_akses_fitur'
-                                            )";
-                                            $Input2=mysqli_query($Conn, $entry2);
+                                            ) VALUES (?, ?)");
+                                            $stmtRef->bind_param("ss", $uuid_akses_entitas, $id_akses_fitur);
+                                            $Input2=$stmtRef->execute();
+                                            $stmtRef->close();
                                             if($Input2){
                                                 $JumlahYangBerhasil=$JumlahYangBerhasil+1;
-                                            }else{
-                                                $JumlahYangBerhasil=$JumlahYangBerhasil+0;
                                             }
                                         }
                                         if($JumlahYangBerhasil==$jumlah_standar_fitur){

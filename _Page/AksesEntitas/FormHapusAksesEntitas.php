@@ -8,23 +8,23 @@
         echo '  <div class="col-md-12">';
         echo '      <div class="alert alert-warning border-1 alert-dismissible fade show" role="alert">';
         echo '          <small class="credit">';
-        echo '              <code class="text-dark">';
-        echo '                  Sesi Akses Sudah Berakhir, Silahkan Login Uang!';
-        echo '              </code>';
+        echo '              <small class="text-muted">';
+        echo '                  Sesi Akses Sudah Berakhir, Silahkan Login Ulang!';
+        echo '              </small>';
         echo '          </small>';
         echo '      </div>';
         echo '  </div>';
         echo '</div>';
     }else{
         if(empty($_POST['uuid_akses_entitas'])){
-            echo '<code>ID Entitias Tidak Boleh Kosong!</code>';
+            echo '<small class="text-muted">ID Entitias Tidak Boleh Kosong!</small>';
         }else{
             $uuid_akses_entitas=$_POST['uuid_akses_entitas'];
             //Bersihkan Data
             $uuid_akses_entitas=validateAndSanitizeInput($uuid_akses_entitas);
             $uuid_akses_entitas=GetDetailData($Conn,'akses_entitas','uuid_akses_entitas',$uuid_akses_entitas,'uuid_akses_entitas');
             if(empty($uuid_akses_entitas)){
-                echo '<code>ID Entitias Tidak Valid, Atau Tidak Ditemukan Pada Database!</code>';
+                echo '<small class="text-muted">ID Entitias Tidak Valid, Atau Tidak Ditemukan Pada Database!</small>';
             }else{
                 $NamaAkses=GetDetailData($Conn,'akses_entitas','uuid_akses_entitas',$uuid_akses_entitas,'akses');
                 $KeteranganEntitias=GetDetailData($Conn,'akses_entitas','uuid_akses_entitas',$uuid_akses_entitas,'keterangan');
@@ -34,7 +34,7 @@
             <div class="col col-md-4">Nama Entitias</div>
             <div class="col col-md-8">
                 <small class="credit">
-                    <code class="text text-grayish"><?php echo "$NamaAkses"; ?></code>
+                    <small class="text-muted"><?php echo "$NamaAkses"; ?></small>
                 </small>
             </div>
         </div>
@@ -42,7 +42,7 @@
             <div class="col col-md-4 mb-3">Keterangan</div>
             <div class="col col-md-8 mb-3">
                 <small class="credit">
-                    <code class="text text-grayish"><?php echo "$KeteranganEntitias"; ?></code>
+                    <small class="text-muted"><?php echo "$KeteranganEntitias"; ?></small>
                 </small>
             </div>
         </div>

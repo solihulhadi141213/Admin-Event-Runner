@@ -8,39 +8,49 @@
     $now=date('Y-m-d H:i:s');
     //Validasi Akses Masih Berlaku
     if(empty($SessionIdAkses)){
-        echo '<code class="text-danger">Sesi Akses Sudah Berakhir, Silahkan Login Ulang!</code>';
+        echo '<small class="text-danger">Sesi Akses Sudah Berakhir, Silahkan Login Ulang!</small>';
     }else{
         if(empty($_POST['id_akses_fitur'])){
-            echo '<code class="text-danger">ID Akses fitur tidak dapat ditangkap oleh sistem</code>';
+            echo '<small class="text-danger">ID Akses fitur tidak dapat ditangkap oleh sistem</small>';
         }else{
             $id_akses_fitur=$_POST['id_akses_fitur'];
+            $id_akses_fitur=validateAndSanitizeInput($id_akses_fitur);
             $kode_fitur=GetDetailData($Conn,'akses_fitur','id_akses_fitur',$id_akses_fitur,'kode');
-            //Proses hapus data akses_fitur
-            $HapusAksesFitur = mysqli_query($Conn, "DELETE FROM akses_fitur WHERE id_akses_fitur='$id_akses_fitur'") or die(mysqli_error($Conn));
+            //Proses hapus data akses_fitur menggunakan prepared statement
+            $stmtHapus=$Conn->prepare("DELETE FROM akses_fitur WHERE id_akses_fitur = ?");
+            $stmtHapus->bind_param("s", $id_akses_fitur);
+            $HapusAksesFitur = $stmtHapus->execute();
+            $stmtHapus->close();
             if ($HapusAksesFitur) {
-                //Hapus akses ijin
-                $HapusAksesIjin = mysqli_query($Conn, "DELETE FROM akses_ijin WHERE id_akses_fitur='$id_akses_fitur'") or die(mysqli_error($Conn));
+                //Hapus akses ijin menggunakan prepared statement
+                $stmtHapusIjin=$Conn->prepare("DELETE FROM akses_ijin WHERE id_akses_fitur = ?");
+                $stmtHapusIjin->bind_param("s", $id_akses_fitur);
+                $HapusAksesIjin = $stmtHapusIjin->execute();
+                $stmtHapusIjin->close();
                 if($HapusAksesIjin){
-                    //Hapus akses referensi
-                    $HapusAksesReferensi = mysqli_query($Conn, "DELETE FROM akses_referensi WHERE id_akses_fitur='$id_akses_fitur'") or die(mysqli_error($Conn));
+                    //Hapus akses referensi menggunakan prepared statement
+                    $stmtHapusRef=$Conn->prepare("DELETE FROM akses_referensi WHERE id_akses_fitur = ?");
+                    $stmtHapusRef->bind_param("s", $id_akses_fitur);
+                    $HapusAksesReferensi = $stmtHapusRef->execute();
+                    $stmtHapusRef->close();
                     if($HapusAksesReferensi){
                         $kategori_log="Fitur Akses";
                         $deskripsi_log="Hapus Fitur Akses";
                         $InputLog=addLog($Conn,$SessionIdAkses,$now,$kategori_log,$deskripsi_log);
                         if($InputLog=="Success"){
-                            echo '<code class="text-success" id="NotifikasiHapusFiturBerhasil">Success</code>';
+                            echo '<small class="text-success" id="NotifikasiHapusFiturBerhasil">Success</small>';
                         }else{
-                            echo '<code class="text-danger">Terjadi kesalahan pada saat menyimpan Log</code>';
+                            echo '<small class="text-danger">Terjadi kesalahan pada saat menyimpan Log</small>';
                         }
                     }else{
-                        echo '<code class="text-danger">Hapus Data Akses Referensi Gagal</code>';
+                        echo '<small class="text-danger">Hapus Data Akses Referensi Gagal</small>';
                     }
                     
                 }else{
-                    echo '<code class="text-danger">Hapus Data Ijin Akses Gagal</code>';
+                    echo '<small class="text-danger">Hapus Data Ijin Akses Gagal</small>';
                 }
             }else{
-                echo '<code class="text-danger">Hapus Data Gagal</code>';
+                echo '<small class="text-danger">Hapus Data Gagal</small>';
             }
         }
     }
